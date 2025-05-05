@@ -1,0 +1,634 @@
+/**
+ * @file
+ *
+ * Task for handling display and button in order to implement user interface.
+ */
+
+ #include <cstdint>
+
+ #include "cmsis_os.h"
+ 
+ #include "main.h"
+ 
+ #include "commands/config.hpp"
+ #include "commands/cycler.hpp"
+ 
+ #include "defines/gpio.hpp"
+ 
+ #include "drivers/display.hpp"
+ #include "drivers/gpio.hpp"
+ 
+ #include "helpers/button_filter.hpp"
+ #include "helpers/cmsis_os.hpp"
+ 
+ #include "ui/menu.hpp"
+ 
+ /////////////////////////
+ // Thread event flags. //
+ /////////////////////////
+ 
+ using Status = defines::Status;
+ 
+ namespace {
+ 
+ #define FOR_ALL_THREAD_FLAGS(FUNC)                                                     \
+     FUNC(MOVE_UP)                                                                      \
+     FUNC(MOVE_DOWN)                                                                    \
+     FUNC(SELECT)                                                                       \
+     FUNC(TIMEOUT)
+ 
+ enum class ThreadFlag : uint32_t {
+ #define DECLARE_ENUM(FLAG) FLAG,
+     FOR_ALL_THREAD_FLAGS(DECLARE_ENUM) UNKNOWN
+ #undef DECLARE_ENUM
+ };
+ 
+ constexpr auto FLAGS = {
+ #define DECLARE_ENUM(FLAG) ThreadFlag::FLAG,
+     FOR_ALL_THREAD_FLAGS(DECLARE_ENUM)
+ #undef DECLARE_ENUM
+ };
+ 
+ class Thread : public cmsis_os::Thread, public cmsis_os::Flaggable<Thread, ThreadFlag> {
+ public:
+     Thread(void)
+         : cmsis_os::Thread()
+         , cmsis_os::Flaggable<Thread, ThreadFlag>(FLAGS)
+     {
+     }
+ 
+     void target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
+         osMutexId_t display_mutex_handle);
+ 
+ } THREAD;
+ 
+ } // anonyous namespace
+ 
+ /////////////////////////////
+ // Button Debounce Filters //
+ /////////////////////////////
+ 
+ namespace filters {
+ 
+ class : public helpers::ButtonFilter {
+ private:
+     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::SELECT); }
+     void _on_release(void) override { }
+     bool _button_pressed(void) override
+     {
+         return drivers::gpio::pins::USER_1.read() == GPIO_PIN_RESET;
+     }
+ } USER_1;
+ 
+ class : public helpers::ButtonFilter {
+ private:
+     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN); }
+     void _on_release(void) override { }
+     bool _button_pressed(void) override
+     {
+         return drivers::gpio::pins::USER_2.read() == GPIO_PIN_RESET;
+     }
+ } USER_2;
+ 
+ class : public helpers::ButtonFilter {
+ private:
+     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP); }
+     void _on_release(void) override { }
+     bool _button_pressed(void) override
+     {
+         return drivers::gpio::pins::USER_3.read() == GPIO_PIN_RESET;
+     }
+ } USER_3;
+ 
+ void init_all(void)
+ {
+ #define INIT_BUTTON_FILTER(BUTTON) filters::BUTTON.init();
+     FOR_ALL_BUTTONS(INIT_BUTTON_FILTER)
+ #undef INIT_BUTTON_FILTER
+ }
+ 
+ } // namespace filters
+ 
+ ////////////////////////////
+ // GPIO button callbacks. //
+ ////////////////////////////
+ 
+ namespace drivers::gpio::pins::types {
+ 
+ #define DEFINE_BUTTON_CALLBACKS(BUTTON)                                                \
+     void BUTTON::on_rising(void) { filters::BUTTON.signal_change_event_from_isr(); }   \
+     void BUTTON::on_falling(void) { filters::BUTTON.signal_change_event_from_isr(); }
+ FOR_ALL_BUTTONS(DEFINE_BUTTON_CALLBACKS)
+ #undef DEFINE_BUTTON_CALLBACKS
+ 
+ } // namespace drivers::gpio::pins::types
+ 
+ //////////////////////
+ // UI thread target //
+ //////////////////////
+ 
+ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
+     osMutexId_t display_mutex_handle)
+ {
+     filters::init_all();
+     using namespace ui;
+ 
+     drivers::gpio::pins::LED1.set();
+     drivers::gpio::pins::LED2.set();
+     drivers::gpio::pins::LED3.set();
+     drivers::gpio::pins::LED4.set();
+     
+     // Disable flush solenoid
+     drivers::gpio::pins::SOL_VALVE.reset();
+ 
+     auto& LCD_RESET = drivers::gpio::pins::LCD_RESET;
+     LCD_RESET.reset();
+     osDelay(100);
+ 
+     auto& LCD_BL = drivers::gpio::pins::LCD_BL;
+     LCD_BL.set();
+     osDelay(100);
+ 
+     using Mutex = cmsis_os::Mutex;
+     Mutex i2c_mutex(i2c_mutex_handle);
+     drivers::I2C i2c(hi2c, i2c_mutex);
+ 
+     Mutex display_mutex(display_mutex_handle);
+ 
+     using Display = drivers::Display;
+     Display display(i2c);
+ 
+     LCD_RESET.set();
+     osDelay(100);
+ 
+     display_mutex.acquire(osWaitForever);
+     display.init();
+     display.clear();
+     display_mutex.release();
+ 
+     display.line1_puts("    Ecostorm  XL    ");
+     display.line2_puts("--------------------");
+     osDelay(2'000);
+     display.line2_puts(VERSION_STRING);
+     osDelay(5'000);
+ 
+ #ifdef DEBUG
+     display.line1_puts("    Ecostorm  XL    ");
+     display.line2_puts("----FAKE HOMING-----");
+     osDelay(2'000);
+ #else
+     commands::cycler::rehome();
+ #endif
+ 
+     ///////////////////
+     // Menu commands //
+     ///////////////////
+ 
+     const auto wait_for_select = [this, &display, &display_mutex](const char* line1) {
+         display_mutex.acquire(osWaitForever);
+         display.line1_puts(line1);
+         display.line2_puts("   [PRESS SELECT]   ");
+         display_mutex.release();
+ 
+         bool finished = false;
+         while (not finished) {
+             const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+             auto iterable = _iterate_flags(flags);
+             if (iterable.begin() == iterable.end()) {
+                 continue;
+             }
+ 
+             const auto flag = *iterable.begin();
+             switch (flag) {
+             case ThreadFlag::MOVE_UP:
+                 break;
+             case ThreadFlag::MOVE_DOWN:
+                 break;
+             case ThreadFlag::SELECT:
+                 finished = true;
+                 break;
+             case ThreadFlag::TIMEOUT:
+             case ThreadFlag::UNKNOWN:
+                 break;
+             }
+         }
+     };
+ 
+     const auto not_implemented = [&display, &display_mutex](const Menu* menu) {
+         display_mutex.acquire(osWaitForever);
+         display.line1_puts("        NOT         ");
+         display.line2_puts("    IMPLEMENTED     ");
+         display_mutex.release();
+         osDelay(1'000);
+         return nullptr;
+     };
+ 
+     const auto exit_menu = [](const Menu* menu) { return menu->parent; };
+ 
+     const auto display_count = [this, &display, &display_mutex](const Menu* menu) {
+         const auto [status, num_cycles] = commands::config::get_num_cycles();
+         if (defines::status::is_ok(status)) {
+             display.line2_printf("   Cycle #: % 5d   ", num_cycles);
+         }
+         return nullptr;
+     };
+ 
+     const auto prime = [](const Menu* menu) {
+         commands::cycler::prime();
+         return nullptr;
+     };
+ 
+     const auto cycle = [](const Menu* menu) {
+         commands::cycler::cycle();
+         return nullptr;
+     };
+
+     const auto rehome = [](const Menu* menu) {
+        commands::cycler::rehome();
+        return nullptr;
+    };
+
+     const auto cycle_continuously = [](const Menu* menu) {
+         while (true) {
+             commands::cycler::cycle();
+         }
+         return nullptr;
+     };
+ 
+     const auto edit_num_rinses = [this, &display, &display_mutex](const Menu* menu) {
+         int num_rinses = 0;
+ 
+         {
+             const auto [status, num_rinses_] = commands::config::get_num_rinses();
+             if (not defines::status::is_ok(status)) {
+                 display.line1_puts("       ERROR        ");
+                 display.line2_puts("  READING # RINSES  ");
+                 osDelay(3'000);
+                 return nullptr;
+             }
+             num_rinses = num_rinses_;
+         }
+ 
+         bool finished = false;
+         while (not finished) {
+             display_mutex.acquire(osWaitForever);
+             display.clear();
+             display.line1_puts("                    ");
+             display.line2_printf("         %d         ", num_rinses);
+             display_mutex.release();
+ 
+             const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+             auto iterable = _iterate_flags(flags);
+             if (iterable.begin() == iterable.end()) {
+                 continue;
+             }
+ 
+             const auto flag = *iterable.begin();
+             switch (flag) {
+             case ThreadFlag::MOVE_UP:
+                 num_rinses++;
+                 break;
+             case ThreadFlag::MOVE_DOWN:
+                 num_rinses--;
+                 break;
+             case ThreadFlag::SELECT:
+                 finished = true;
+                 break;
+             case ThreadFlag::TIMEOUT:
+             case ThreadFlag::UNKNOWN:
+                 break;
+             }
+ 
+             constexpr auto min_num_rinses = decltype(num_rinses) { 0 };
+             constexpr auto max_num_rinses = decltype(num_rinses) { 9 };
+             num_rinses = std::max(min_num_rinses, std::min(max_num_rinses, num_rinses));
+         }
+ 
+         {
+             const auto status = commands::config::set_num_rinses(num_rinses);
+             display.line1_puts("   EDIT # RINSES    ");
+             if (defines::status::is_ok(status)) {
+                 display.line2_puts("     SUCCESSFUL     ");
+             } else {
+                 display.line2_puts("       FAILED       ");
+             }
+             osDelay(3'000);
+         }
+ 
+         return nullptr;
+     };
+ 
+     const auto edit_num_service_cycles = [this, &display, &display_mutex](const Menu* menu) {
+         int num_service_cycles = 90; //NOTE: client requested all be set to 90, although why do any of this?
+ 
+         {
+             const auto [status, num_service_cycle_] = commands::config::get_num_service_cycles();
+             if (not defines::status::is_ok(status)) {
+                 display.line1_puts("       ERROR        ");
+                 display.line2_puts("  READING # SER CYC ");
+                 osDelay(3'000);
+                 return nullptr;
+             }
+             num_service_cycles = num_service_cycle_;
+         }
+ 
+         bool finished = false;
+         while (not finished) {
+             display_mutex.acquire(osWaitForever);
+             display.clear();
+             display.line1_puts("                    ");
+             display.line2_printf("         %d         ", num_service_cycles);
+             display_mutex.release();
+ 
+             const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+             auto iterable = _iterate_flags(flags);
+             if (iterable.begin() == iterable.end()) {
+                 continue;
+             }
+ 
+             const auto flag = *iterable.begin();
+             switch (flag) {
+             case ThreadFlag::MOVE_UP:
+                 num_service_cycles = 90;
+                 break;
+             case ThreadFlag::MOVE_DOWN:
+                 num_service_cycles = 90;
+                 break;
+             case ThreadFlag::SELECT:
+                 finished = true;
+                 break;
+             case ThreadFlag::TIMEOUT:
+             case ThreadFlag::UNKNOWN:
+                 num_service_cycles = 90;
+                 break;
+             }
+         }
+ 
+         {
+             const auto status = commands::config::set_num_service_cycles(num_service_cycles);
+             display.line1_puts(" EDIT # SERV CYCLES ");
+             if (defines::status::is_ok(status)) {
+                 display.line2_puts("     SUCCESSFUL     ");
+             } else {
+                 display.line2_puts("       FAILED       ");
+             }
+             osDelay(3'000);
+         }
+ 
+         return nullptr;
+     };
+ 
+     const auto edit_dispense_time = [this, &display, &display_mutex](const Menu* menu) {
+         int hours = 0;
+         int minutes = 0;
+         constexpr int increment = 15;
+ 
+         // Menu must be defined!
+         if (menu == nullptr) return nullptr;
+ 
+         {
+             const auto [status, dispense_time_] = commands::config::get_dispense_time(menu->tag);
+             if (not defines::status::is_ok(status)) {
+                 display.line1_puts("       ERROR        ");
+                 display.line2_puts("   READING TIMER    ");
+                 osDelay(3'000);
+                 return nullptr;
+             }
+             hours = dispense_time_ / 60;
+             minutes = dispense_time_ - (hours * 60);
+         }
+ 
+         bool finished = false;
+         while (not finished) {
+             display_mutex.acquire(osWaitForever);
+             display.line1_puts("                    ");
+             display.line2_printf("       %02d:%02d        ", hours, minutes);
+             display_mutex.release();
+ 
+             const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+             auto iterable = _iterate_flags(flags);
+             if (iterable.begin() == iterable.end()) {
+                 continue;
+             }
+ 
+             const auto flag = *iterable.begin();
+             switch (flag) {
+             case ThreadFlag::MOVE_UP:
+                 minutes += increment;
+                 break;
+             case ThreadFlag::MOVE_DOWN:
+                 minutes -= increment;
+                 break;
+             case ThreadFlag::SELECT:
+                 finished = true;
+                 break;
+             case ThreadFlag::TIMEOUT:
+             case ThreadFlag::UNKNOWN:
+                 break;
+             }
+ 
+             if (minutes >= 60) {
+                 minutes -= 60;
+                 hours++;
+                 if (hours >= 24) {
+                     hours -= 24;
+                 }
+             }
+ 
+             if (minutes < 0) {
+                 minutes += 60;
+                 hours--;
+                 if (hours < 0) {
+                     hours += 24;
+                 }
+             }
+         }
+ 
+         {
+             minutes = (hours * 60) + minutes;
+             if (minutes >  1439) minutes = 0;
+             const auto status = commands::config::set_dispense_time(menu->tag, minutes);
+             display.line1_puts(" EDIT DISPENSE TIME ");
+             if (defines::status::is_ok(status)) {
+                 display.line2_puts("     SUCCESSFUL     ");
+             } else {
+                 display.line2_puts("       FAILED       ");
+             }
+ 
+             // IF the time is edited then set the alarm to new time
+             // For Ecostorm there is only one alarm / dispense time
+             {
+                 {
+                     const auto [status, dispense_time] = commands::config::get_dispense_time(0); 
+                     uint8_t hours = dispense_time / 60;
+                     uint8_t minutes = dispense_time - (hours * 60);
+                     commands::config::set_timer(hours, minutes);
+                 }
+             }
+ 
+             osDelay(3'000);
+         }
+ 
+         return nullptr;
+     };
+ 
+     const auto edit_system_time = [this, &display, &display_mutex](const Menu* menu) {
+         int hours = 0;
+         int minutes = 0;
+         constexpr int increment = 15;
+ 
+         {
+             const auto [status, hours_, minutes_] = commands::config::get_time();
+             if (not defines::status::is_ok(status)) {
+                 display.line1_puts("       ERROR        ");
+                 display.line2_puts("    READING TIME    ");
+                 osDelay(3'000);
+                 return nullptr;
+             }
+             hours = hours_;
+             minutes = increment * (minutes_ / increment);
+         }
+ 
+         bool finished = false;
+         while (not finished) {
+             display_mutex.acquire(osWaitForever);
+             display.line1_puts("                    ");
+             display.line2_printf("       %02d:%02d        ", hours, minutes);
+             display_mutex.release();
+ 
+             const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+             auto iterable = _iterate_flags(flags);
+             if (iterable.begin() == iterable.end()) {
+                 continue;
+             }
+ 
+             const auto flag = *iterable.begin();
+             switch (flag) {
+             case ThreadFlag::MOVE_UP:
+                 minutes += increment;
+                 break;
+             case ThreadFlag::MOVE_DOWN:
+                 minutes -= increment;
+                 break;
+             case ThreadFlag::SELECT:
+                 finished = true;
+                 break;
+             case ThreadFlag::TIMEOUT:
+             case ThreadFlag::UNKNOWN:
+                 break;
+             }
+ 
+             if (minutes >= 60) {
+                 minutes -= 60;
+                 hours++;
+                 if (hours >= 24) {
+                     hours -= 24;
+                 }
+             }
+ 
+             if (minutes < 0) {
+                 minutes += 60;
+                 hours--;
+                 if (hours < 0) {
+                     hours += 24;
+                 }
+             }
+         }
+ 
+         {
+             const auto status = commands::config::set_time(hours, minutes);
+             display.line1_puts("  EDIT SYSTEM TIME  ");
+             if (defines::status::is_ok(status)) {
+                 display.line2_puts("     SUCCESSFUL     ");
+             } else {
+                 display.line2_puts("       FAILED       ");
+             }
+             osDelay(3'000);
+         }
+ 
+         return nullptr;
+     };
+ 
+     {
+         const auto [_, configured] = commands::config::get_configured();
+         if (not configured) {
+             // Set defaults
+             commands::config::set_num_cycles(0);
+             commands::config::set_num_rinses(3); //TOOD: change 1min rinse time to 1.5min
+ 
+             // Set dispense time, 1 am )i.e. 60 min total)
+             commands::config::set_dispense_time(0, 60);
+ 
+             //90-day service cycle
+             commands::config::set_num_service_cycles(90);
+ 
+             // Set system time
+             wait_for_select("  EDIT SYSTEM TIME  ");
+             edit_system_time(nullptr);
+ 
+             commands::config::set_configured(true);
+         }
+ 
+         // Now that system has started and is configured set alarm 
+         // For Ecostorm there is only one alarm / dispense time
+         // and then from there use the alarm handle to go to the next alarm
+         {
+             {
+                 const auto [status, dispense_time] = commands::config::get_dispense_time(0); 
+                 uint8_t hours = dispense_time / 60;
+                 uint8_t minutes = dispense_time - (hours * 60);
+                 commands::config::set_timer(hours, minutes);
+             }
+         }
+ 
+     }
+ 
+     // clang-format off
+     #include "ui/menu_items.inc"
+ 
+     // clang-format on
+ 
+     const Menu* menu = main_menu;
+ 
+     for (;;) {
+         display_mutex.acquire(osWaitForever);
+         display.clear();
+         display.line1_puts(menu->line1);
+         display.line2_puts(menu->line2);
+         display_mutex.release();
+ 
+         const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+         auto iterable = _iterate_flags(flags);
+         if (iterable.begin() == iterable.end()) {
+             continue;
+         }
+ 
+         const auto flag = *iterable.begin();
+         switch (flag) {
+         case ThreadFlag::MOVE_UP:
+             menu = menu->move_up();
+             break;
+         case ThreadFlag::MOVE_DOWN:
+             menu = menu->move_down();
+             break;
+         case ThreadFlag::SELECT:
+             menu = menu->select();
+             break;
+         case ThreadFlag::TIMEOUT:
+         case ThreadFlag::UNKNOWN:
+             break;
+         }
+     }
+ }
+ 
+ extern "C" void init_ui_task_globals(osThreadId_t handle) { THREAD.set_handle(handle); }
+ 
+ extern "C" void start_ui_task(void* parameters)
+ {
+     auto params_array = static_cast<void**>(parameters);
+     auto hi2c = static_cast<I2C_HandleTypeDef*>(params_array[0]);
+     auto i2c_mutex_handle = static_cast<osMutexId_t>(params_array[1]);
+     auto display_mutex_handle = static_cast<osMutexId_t>(params_array[2]);
+     THREAD.target(hi2c, i2c_mutex_handle, display_mutex_handle);
+ }
+ 

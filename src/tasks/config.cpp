@@ -1,0 +1,493 @@
+/**
+ * @file
+ *
+ * Task for handling configuration.
+ */
+
+#include <cstdint>
+#include <tuple>
+
+#include "cmsis_os.h"
+
+#include "main.h"
+
+#include "commands/config.hpp"
+#include "commands/cycler.hpp"
+#include "drivers/rtc.hpp"
+#include "helpers/cmsis_os.hpp"
+
+/////////////////////////
+// Thread event flags. //
+/////////////////////////
+
+using Status = defines::Status;
+
+namespace {
+
+#define FOR_ALL_THREAD_FLAGS(FUNC)                                                     \
+    FOR_ALL_CONFIG_COMMANDS(FUNC)                                                      \
+    FUNC(ALARM)
+
+enum class ThreadFlag : uint32_t {
+#define DECLARE_ENUM(FLAG) FLAG,
+    FOR_ALL_THREAD_FLAGS(DECLARE_ENUM) UNKNOWN
+#undef DECLARE_ENUM
+};
+
+constexpr auto FLAGS = {
+#define DECLARE_ENUM(FLAG) ThreadFlag::FLAG,
+    FOR_ALL_THREAD_FLAGS(DECLARE_ENUM)
+#undef DECLARE_ENUM
+};
+
+class Thread : public cmsis_os::Thread, public cmsis_os::Flaggable<Thread, ThreadFlag> {
+public:
+    Thread(void)
+        : cmsis_os::Thread()
+        , cmsis_os::Flaggable<Thread, ThreadFlag>(FLAGS)
+    {
+    }
+
+    void target(RTC_HandleTypeDef* hrtc);
+} THREAD;
+
+} // anonyous namespace
+
+//////////////////
+// Config Model //
+//////////////////
+
+struct Config {
+    bool configured;
+    uint8_t num_rinses;
+    uint32_t num_cycles;
+    uint16_t dispense_time[5];
+    uint8_t num_service_cycles;
+    uint8_t unused;
+};
+
+static_assert(
+    sizeof(Config) == (5 * sizeof(uint32_t)), "Invalid size of configuration model.");
+
+union config_union {
+    Config as_struct;
+    uint32_t as_words[5];
+};
+
+///////////////////////
+// Controller Queues //
+///////////////////////
+
+namespace commands::config {
+
+constexpr std::size_t REQUEST_QUEUE_SIZE = 1;
+
+#define DECLARE_QUEUE(COMMAND)                                                         \
+    static Queue<COMMAND, REQUEST_QUEUE_SIZE> COMMAND##_QUEUE;
+FOR_ALL_CONFIG_COMMANDS(DECLARE_QUEUE)
+#undef DECLARE_QUEUE
+
+} // namespace commands::config
+
+namespace commands {
+
+#define DEFINE_QUEUE_PUT(COMMAND)                                                      \
+    template <>                                                                        \
+    osStatus_t queue_put<config::COMMAND>(                                             \
+        const QueueItem<config::COMMAND>& item, uint32_t timeout)                      \
+    {                                                                                  \
+        return config::COMMAND##_QUEUE.put(item, timeout);                             \
+    }
+FOR_ALL_CONFIG_COMMANDS(DEFINE_QUEUE_PUT)
+#undef DEFINE_QUEUE_PUT
+
+#define DEFINE_SET_THREAD_FLAG(COMMAND)                                                \
+    template <> void set_thread_flag<config::COMMAND>(void)                            \
+    {                                                                                  \
+        THREAD.set_flag(ThreadFlag::COMMAND);                                          \
+    }
+FOR_ALL_CONFIG_COMMANDS(DEFINE_SET_THREAD_FLAG)
+#undef DEFINE_SET_THREAD_FLAG
+
+} // namespace commands
+
+namespace commands::config {
+
+Status set_time(uint8_t hours, uint8_t minutes)
+{
+    const auto params = std::make_tuple(hours, minutes);
+    ReturnValue<SET_TIME> return_value {};
+    const auto send_status = send_and_block<SET_TIME>(params, return_value);
+
+    if (not defines::status::is_ok(send_status)) {
+        return defines::status::map_from(send_status);
+    }
+
+    const auto [command_status] = return_value;
+    return defines::status::map_from(command_status);
+}
+
+std::tuple<Status, uint8_t, uint8_t> get_time(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_TIME> return_value {};
+    const auto send_status = send_and_block<GET_TIME>(params, return_value);
+
+    if (not defines::status::is_ok(send_status)) {
+        const auto status = defines::status::map_from(send_status);
+        return std::make_tuple(status, uint8_t { 0 }, uint8_t { 0 });
+    }
+
+    return return_value;
+}
+
+Status set_timer(uint8_t hours, uint8_t minutes)
+{
+    const auto params = std::make_tuple(hours, minutes);
+    ReturnValue<SET_TIMER> return_value {};
+    const auto send_status = send_and_block<SET_TIMER>(params, return_value);
+
+    if (not defines::status::is_ok(send_status)) {
+        return defines::status::map_from(send_status);
+    }
+
+    const auto [command_status] = return_value;
+    return defines::status::map_from(command_status);
+}
+
+std::tuple<Status, uint8_t, uint8_t> get_timer(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_TIMER> return_value {};
+    const auto send_status = send_and_block<GET_TIMER>(params, return_value);
+
+    if (not defines::status::is_ok(send_status)) {
+        const auto status = defines::status::map_from(send_status);
+        return std::make_tuple(status, uint8_t { 0 }, uint8_t { 0 });
+    }
+
+    return return_value;
+}
+
+Status set_dispense_time(uint8_t index, uint16_t dispense_time)
+{
+    const auto params = std::make_tuple(index, dispense_time);
+    ReturnValue<SET_DISPENSE_TIME> return_value {};
+    const auto send_status = send_and_block<SET_DISPENSE_TIME>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, uint16_t> get_dispense_time(uint8_t index)
+{
+    const auto params = std::make_tuple(index);
+    ReturnValue<GET_DISPENSE_TIME> return_value {};
+    const auto send_status = send_and_block<GET_DISPENSE_TIME>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [dispense_time] = return_value;
+    return std::make_tuple(status, dispense_time);
+}
+
+
+Status set_num_rinses(uint8_t num_rinses)
+{
+    const auto params = std::make_tuple(num_rinses);
+    ReturnValue<SET_NUM_RINSES> return_value {};
+    const auto send_status = send_and_block<SET_NUM_RINSES>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, uint8_t> get_num_rinses(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_NUM_RINSES> return_value {};
+    const auto send_status = send_and_block<GET_NUM_RINSES>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [num_rinses] = return_value;
+    return std::make_tuple(status, num_rinses);
+}
+
+Status set_num_cycles(uint32_t num_cycles)
+{
+    const auto params = std::make_tuple(num_cycles);
+    ReturnValue<SET_NUM_CYCLES> return_value {};
+    const auto send_status = send_and_block<SET_NUM_CYCLES>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, uint32_t> get_num_cycles(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_NUM_CYCLES> return_value {};
+    const auto send_status = send_and_block<GET_NUM_CYCLES>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [num_cycles] = return_value;
+    return std::make_tuple(status, num_cycles);
+}
+
+Status set_num_service_cycles(uint8_t num_service_cycles)
+{
+    const auto params = std::make_tuple(num_service_cycles);
+    ReturnValue<SET_NUM_SER_CYCLES> return_value {};
+    const auto send_status = send_and_block<SET_NUM_SER_CYCLES>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, uint8_t> get_num_service_cycles(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_NUM_SER_CYCLES> return_value {};
+    const auto send_status = send_and_block<GET_NUM_SER_CYCLES>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [num_service_cycles] = return_value;
+    return std::make_tuple(status, num_service_cycles);
+}
+
+Status set_configured(bool configured)
+{
+    const auto params = std::make_tuple(configured);
+    ReturnValue<SET_CONFIGURED> return_value {};
+    const auto send_status = send_and_block<SET_CONFIGURED>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, bool> get_configured(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_CONFIGURED> return_value {};
+    const auto send_status = send_and_block<GET_CONFIGURED>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [configured] = return_value;
+    return std::make_tuple(status, configured);
+}
+
+} // namespace commands::config
+
+/////////////////////////
+// Timer thread target //
+/////////////////////////
+
+void Thread::target(RTC_HandleTypeDef* hrtc)
+{
+    using RealTimeClock = drivers::RealTimeClock;
+    RealTimeClock rtc(hrtc);
+    constexpr auto num_registers = RealTimeClock::NUM_RTC_BACKUP_REGISTERS;
+
+    // Load the configuration.
+    union config_union config = { .as_struct = {} };
+    for (auto index = decltype(num_registers) { 0 }; index < num_registers; index++) {
+        config.as_words[index] = rtc.read_backup(index);
+    }
+
+    const auto write_config = [&rtc](uint32_t(&config)[num_registers]) {
+        const auto size = num_registers;
+        for (auto index = decltype(size) { 0 }; index < size; index++) {
+            rtc.write_backup(index, config[index]);
+        }
+    };
+
+    hrtc->AlarmAEventCallback
+        = [](RTC_HandleTypeDef* hrtc) { THREAD.set_flag(ThreadFlag::ALARM); };
+
+    using namespace commands;
+    using namespace commands::config;
+
+    const auto handle_set_time = [&rtc](Signature<SET_TIME>::Parameters params) {
+        const auto [hours, minutes] = params;
+        const auto status = rtc.set_time(hours, minutes);
+        // Must do a dummy `set_date()` here to synchronize shadow registers.
+        rtc.set_date(0, 0, 0);
+        return Signature<SET_TIMER>::ReturnValue { status };
+    };
+
+    const auto handle_get_time = [&rtc](Signature<GET_TIME>::Parameters params) {
+        const auto [time_status, hours, minutes] = rtc.get_time();
+        // Must do a dummy `get_date()` here to synchronize shadow registers.
+        rtc.get_date();
+        return Signature<GET_TIMER>::ReturnValue { time_status, hours, minutes };
+    };
+
+    const auto handle_set_timer = [&](Signature<SET_TIMER>::Parameters params) {
+        const auto [hours, minutes] = params;
+        const auto status = rtc.set_alarm_a(hours, minutes);
+        return Signature<SET_TIMER>::ReturnValue { status };
+    };
+
+    const auto handle_get_timer = [&rtc](Signature<GET_TIMER>::Parameters params) {
+        const auto [status, hours, minutes] = rtc.get_alarm_a();
+        return Signature<GET_TIMER>::ReturnValue { status, hours, minutes };
+    };
+
+    const auto handle_set_dispense_time
+        = [&config, &write_config](Signature<SET_DISPENSE_TIME>::Parameters params) {
+              const auto [index, dispense_time] = params;
+              config.as_struct.dispense_time[index] = dispense_time;
+              write_config(config.as_words);
+              return Signature<SET_DISPENSE_TIME>::ReturnValue {};
+          };
+
+    const auto handle_get_dispense_time
+        = [&config](Signature<GET_DISPENSE_TIME>::Parameters params) {
+              const auto [index] = params;
+              const auto dispense_time = config.as_struct.dispense_time[index];
+              return Signature<GET_DISPENSE_TIME>::ReturnValue { dispense_time };
+          };
+
+    const auto handle_set_num_rinses
+        = [&config, &write_config](Signature<SET_NUM_RINSES>::Parameters params) {
+              const auto [num_rinses] = params;
+              config.as_struct.num_rinses = num_rinses;
+              write_config(config.as_words);
+              return Signature<SET_NUM_RINSES>::ReturnValue {};
+          };
+
+    const auto handle_get_num_rinses
+        = [&config](Signature<GET_NUM_RINSES>::Parameters params) {
+              const auto num_rinses = config.as_struct.num_rinses;
+              return Signature<GET_NUM_RINSES>::ReturnValue { num_rinses };
+          };
+
+    const auto handle_set_num_cycles
+        = [&config, &write_config](Signature<SET_NUM_CYCLES>::Parameters params) {
+              const auto [num_cycles] = params;
+              config.as_struct.num_rinses = num_cycles;
+              write_config(config.as_words);
+              return Signature<SET_NUM_CYCLES>::ReturnValue {};
+          };
+
+    const auto handle_get_num_cycles
+        = [&config](Signature<GET_NUM_CYCLES>::Parameters params) {
+              const auto num_cycles = config.as_struct.num_cycles;
+              return Signature<GET_NUM_CYCLES>::ReturnValue { num_cycles };
+          };
+
+    const auto handle_set_num_service_cycles
+        = [&config, &write_config](Signature<SET_NUM_SER_CYCLES>::Parameters params) {
+              const auto [num_service_cycles] = params;
+              config.as_struct.num_service_cycles = num_service_cycles;
+              write_config(config.as_words);
+              return Signature<SET_NUM_SER_CYCLES>::ReturnValue {};
+          };
+
+    const auto handle_get_num_service_cycles
+        = [&config](Signature<GET_NUM_SER_CYCLES>::Parameters params) {
+              const auto num_service_cycles = config.as_struct.num_service_cycles;
+              return Signature<GET_NUM_SER_CYCLES>::ReturnValue { num_service_cycles };
+          };
+
+    const auto handle_set_configured
+        = [&config, &write_config](Signature<SET_NUM_RINSES>::Parameters params) {
+              const auto [configured] = params;
+              config.as_struct.configured = configured;
+              write_config(config.as_words);
+              return Signature<SET_CONFIGURED>::ReturnValue {};
+          };
+
+    const auto handle_get_configured
+        = [&config](Signature<GET_NUM_RINSES>::Parameters params) {
+              const auto configured = config.as_struct.configured;
+              return Signature<GET_NUM_RINSES>::ReturnValue { configured };
+          };
+
+    const auto handle_alarm = []() {
+        constexpr auto CYCLE = commands::cycler::CYCLE;
+        using Signature = commands::Signature<CYCLE>;
+        Signature::Parameters params {};
+        commands::send<CYCLE>(params);
+    };
+
+    for (;;) {
+        const uint32_t flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+        for (const auto& flag : _iterate_flags(flags)) {
+            switch (flag) {
+            case ThreadFlag::SET_TIME: {
+                handle_queue<SET_TIME>(SET_TIME_QUEUE, handle_set_time);
+                break;
+            }
+            case ThreadFlag::GET_TIME: {
+                handle_queue<GET_TIME>(GET_TIME_QUEUE, handle_get_time);
+                break;
+            }
+            case ThreadFlag::SET_TIMER: {
+                handle_queue<SET_TIMER>(SET_TIMER_QUEUE, handle_set_timer);
+                break;
+            }
+            case ThreadFlag::GET_TIMER: {
+                handle_queue<GET_TIMER>(GET_TIMER_QUEUE, handle_get_timer);
+                break;
+            }
+            case ThreadFlag::SET_DISPENSE_TIME: {
+                handle_queue<SET_DISPENSE_TIME>(
+                    SET_DISPENSE_TIME_QUEUE, handle_set_dispense_time);
+                break;
+            }
+            case ThreadFlag::GET_DISPENSE_TIME: {
+                handle_queue<GET_DISPENSE_TIME>(
+                    GET_DISPENSE_TIME_QUEUE, handle_get_dispense_time);
+                break;
+            }
+            case ThreadFlag::SET_NUM_RINSES: {
+                handle_queue<SET_NUM_RINSES>(
+                    SET_NUM_RINSES_QUEUE, handle_set_num_rinses);
+                break;
+            }
+            case ThreadFlag::GET_NUM_RINSES: {
+                handle_queue<GET_NUM_RINSES>(
+                    GET_NUM_RINSES_QUEUE, handle_get_num_rinses);
+                break;
+            }
+            case ThreadFlag::SET_NUM_CYCLES: {
+                handle_queue<SET_NUM_CYCLES>(
+                    SET_NUM_CYCLES_QUEUE, handle_set_num_cycles);
+                break;
+            }
+            case ThreadFlag::GET_NUM_CYCLES: {
+                handle_queue<GET_NUM_CYCLES>(
+                    GET_NUM_CYCLES_QUEUE, handle_get_num_cycles);
+                break;
+            }
+            case ThreadFlag::SET_NUM_SER_CYCLES: {
+                handle_queue<SET_NUM_SER_CYCLES>(
+                    SET_NUM_SER_CYCLES_QUEUE, handle_set_num_service_cycles);
+                break;
+            }
+            case ThreadFlag::GET_NUM_SER_CYCLES: {
+                handle_queue<GET_NUM_SER_CYCLES>(
+                    GET_NUM_SER_CYCLES_QUEUE, handle_get_num_service_cycles);
+                break;
+            }
+            case ThreadFlag::SET_CONFIGURED: {
+                handle_queue<SET_CONFIGURED>(
+                    SET_CONFIGURED_QUEUE, handle_set_configured);
+                break;
+            }
+            case ThreadFlag::GET_CONFIGURED: {
+                handle_queue<GET_CONFIGURED>(
+                    GET_CONFIGURED_QUEUE, handle_get_configured);
+                break;
+            }
+            case ThreadFlag::ALARM: {
+                handle_alarm();
+                break;
+            }
+            case ThreadFlag::UNKNOWN: {
+                break;
+            }
+            }
+        }
+    }
+}
+
+extern "C" void init_config_task_globals(osThreadId_t handle)
+{
+    THREAD.set_handle(handle);
+#define INIT_QUEUE(COMMAND) commands::config::COMMAND##_QUEUE.init();
+    FOR_ALL_CONFIG_COMMANDS(INIT_QUEUE)
+#undef INIT_QUEUE
+}
+
+extern "C" void start_config_task(void* parameters)
+{
+    auto params_array = static_cast<void**>(parameters);
+    auto hrtc = static_cast<RTC_HandleTypeDef*>(params_array[0]);
+    THREAD.target(hrtc);
+}

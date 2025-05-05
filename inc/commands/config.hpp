@@ -1,0 +1,142 @@
+/**
+ * @file
+ *
+ * Declarations for config control commands.
+ */
+
+#pragma once
+
+#include <cstdint>
+#include <tuple>
+
+#include "cmsis_os.h"
+
+#include "main.h"
+
+#include "commands/base.hpp"
+#include "defines/status.hpp"
+#include "helpers/cmsis_os.hpp"
+
+#define FOR_ALL_CONFIG_COMMANDS(FUNC)                                                  \
+    FUNC(SET_TIME)                                                                     \
+    FUNC(GET_TIME)                                                                     \
+    FUNC(SET_TIMER)                                                                    \
+    FUNC(GET_TIMER)                                                                    \
+    FUNC(SET_NUM_RINSES)                                                               \
+    FUNC(GET_NUM_RINSES)                                                               \
+    FUNC(SET_NUM_CYCLES)                                                               \
+    FUNC(GET_NUM_CYCLES)                                                               \
+    FUNC(SET_NUM_SER_CYCLES)                                                           \
+    FUNC(GET_NUM_SER_CYCLES)                                                           \
+    FUNC(SET_DISPENSE_TIME)                                                            \
+    FUNC(GET_DISPENSE_TIME)                                                            \
+    FUNC(SET_CONFIGURED)                                                               \
+    FUNC(GET_CONFIGURED)
+
+namespace commands {
+namespace config {
+    enum Command {
+#define DEFINE_ENUM(COMMAND) COMMAND,
+        FOR_ALL_CONFIG_COMMANDS(DEFINE_ENUM)
+#undef DEFINE_ENUM
+    };
+
+    Status set_time(uint8_t hours, uint8_t minutes);
+    std::tuple<Status, uint8_t, uint8_t> get_time(void);
+
+    Status set_timer(uint8_t hours, uint8_t minutes);
+    std::tuple<Status, uint8_t, uint8_t> get_timer(void);
+
+    Status set_num_rinses(uint8_t num_rinses);
+    std::tuple<Status, uint8_t> get_num_rinses(void);
+
+    Status set_num_cycles(uint32_t num_cycles);
+    std::tuple<Status, uint32_t> get_num_cycles(void);
+
+    Status set_num_service_cycles(uint8_t num_service_cycles);
+    std::tuple<Status, uint8_t> get_num_service_cycles(void);
+
+    Status set_dispense_time(uint8_t index, uint16_t dispense_time);
+    std::tuple<Status, uint16_t> get_dispense_time(uint8_t index);
+
+    Status set_configured(bool configured);
+    std::tuple<Status, bool> get_configured(void);
+} // namespace config
+
+template <> struct Signature<config::SET_TIME> {
+    using Parameters = std::tuple<uint8_t, uint8_t>;
+    using ReturnValue = std::tuple<Status>;
+};
+
+template <> struct Signature<config::GET_TIME> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<Status, uint8_t, uint8_t>;
+};
+
+template <> struct Signature<config::SET_TIMER> {
+    using Parameters = std::tuple<uint8_t, uint8_t>;
+    using ReturnValue = std::tuple<Status>;
+};
+
+template <> struct Signature<config::GET_TIMER> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<Status, uint8_t, uint8_t>;
+};
+
+template <> struct Signature<config::SET_NUM_RINSES> {
+    using Parameters = std::tuple<uint8_t>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_NUM_RINSES> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<uint8_t>;
+};
+
+template <> struct Signature<config::SET_NUM_CYCLES> {
+    using Parameters = std::tuple<uint8_t>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_NUM_CYCLES> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<uint8_t>;
+};
+
+template <> struct Signature<config::SET_NUM_SER_CYCLES> {
+    using Parameters = std::tuple<uint8_t>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_NUM_SER_CYCLES> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<uint8_t>;
+};
+
+template <> struct Signature<config::SET_DISPENSE_TIME> {
+    using Parameters = std::tuple<uint8_t, uint16_t>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_DISPENSE_TIME> {
+    using Parameters = std::tuple<uint8_t>;
+    using ReturnValue = std::tuple<uint16_t>;
+};
+
+template <> struct Signature<config::SET_CONFIGURED> {
+    using Parameters = std::tuple<bool>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_CONFIGURED> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<bool>;
+};
+
+#define DECLARE_CALLBACKS(COMMAND)                                                     \
+    template <> void set_thread_flag<config::COMMAND>(void);                           \
+    osStatus_t queue_put(const QueueItem<config::COMMAND>& item, uint32_t timeout);
+FOR_ALL_CONFIG_COMMANDS(DECLARE_CALLBACKS)
+#undef DECLARE_CALLBACKS
+
+} // namespace commands
