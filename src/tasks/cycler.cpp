@@ -252,8 +252,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             return defines::status::map_from(get_status);
         }
 
-        //const auto num_pulls_per_rinse = decltype(num_rinses) { 9 };
-        //const auto num_pulls = num_pulls_per_rinse * num_rinses;
+        // const auto num_pulls_per_rinse = decltype(num_rinses) { 9 };
+        // const auto num_pulls = num_pulls_per_rinse * num_rinses;
         for (auto rinse = decltype(num_rinses) { 0 }; rinse < num_rinses; rinse++) {
             display.line1_puts("      RINSING       ");
             display.line2_printf("      %02d / %02d      ", (rinse + 1), num_rinses);
@@ -286,7 +286,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto prime = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
-       const auto pull_status = [&display]() {
+        const auto pull_status = [&display]() {
             display.line1_puts("       DOSING       ");
             display.line2_puts("       WATER        ");
 
@@ -359,9 +359,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             drivers::gpio::pins::SOL_VALVE.set();
 
             // Delay 90 sec for every rinse specified
-            for (int index = 0; index < num_rinses; index++)
-            {
-                display.line2_printf("         %1d/%1d         ", index + 1, num_rinses);
+            for (int index = 0; index < num_rinses; index++) {
+                display.line2_printf(
+                    "         %1d/%1d         ", index + 1, num_rinses);
                 osDelay(90'000);
             }
 
@@ -375,7 +375,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
-       const auto pull_status = [&display]() {
+        const auto pull_status = [&display]() {
             display.line1_puts("       DOSING       ");
             display.line2_puts("       WATER        ");
 
@@ -384,12 +384,12 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
 
-            const uint32_t dosing_water_ml = 20;
+            const uint32_t dosing_water_ml = 35;
             status = syringe::pull(dosing_water_ml);
             if (not defines::status::is_ok(status)) {
-                return status;
+                return defines::status::map_from(status);
             }
-            
+
             display.line1_puts("       DOSING       ");
             display.line2_puts("       SPORES       ");
 
@@ -414,19 +414,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             const uint32_t dosing_supercharger_ml = 10;
             status = syringe::pull(dosing_supercharger_ml);
-            if (not defines::status::is_ok(status)) {
-                return status;
-            }
-
-            display.line1_puts("       DOSING       ");
-            display.line2_puts("       WATER        ");
-
-            status = valve::move_to(valve::Position::WATER_IN);
-            if (not defines::status::is_ok(status)) {
-                return defines::status::map_from(status);
-            }
-
-            status = syringe::pull(dosing_water_ml);
             if (not defines::status::is_ok(status)) {
                 return status;
             }
@@ -473,8 +460,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 display.line2_printf("H:% 3dC         M:% 3d", liquid, minutes);
 
                 // If heater on then timeout to push/pull is 30 sec, ekse 5 min
-                if (pushpull_time >= pushpull_timeout)
-                {                
+                if (pushpull_time >= pushpull_timeout) {
                     status = commands::syringe::push(mixing_volume_ml);
                     if (not defines::status::is_ok(status)) {
                         return defines::status::map_from(status);
@@ -489,7 +475,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
                     pushpull_time = 0;
                 }
-
 
                 osDelay(loop_delay);
                 total_time += osKernelGetTickCount() - start;
@@ -560,9 +545,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             drivers::gpio::pins::SOL_VALVE.set();
 
             // Delay 90 sec for every rinse specified
-            for (int index = 0; index < num_rinses; index++)
-            {
-                display.line2_printf("         %1d/%1d         ", index + 1, num_rinses);
+            for (int index = 0; index < num_rinses; index++) {
+                display.line2_printf(
+                    "         %1d/%1d         ", index + 1, num_rinses);
                 osDelay(90'000);
             }
 
