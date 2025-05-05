@@ -32,17 +32,6 @@ Menu main_menu_settings = {
     .callback = edit_dispense_time,
     };
 
-    Menu settings_service_cycle = {
-    .tag = 0,
-    .line1 = "                    ",
-    .line2 = "   Service Cycle    ",
-    .parent = &main_menu_settings,
-    .child = nullptr,
-    .up = nullptr,
-    .down = nullptr,
-    .callback = edit_num_service_cycles,
-    };
-
     Menu settings_num_of_rinses = {
     .tag = 0,
     .line1 = "                    ",
@@ -78,14 +67,12 @@ Menu main_menu_settings = {
 
     settings_set_time.up = nullptr;
     settings_dispense_time.up = &settings_set_time;
-    settings_service_cycle.up = &settings_dispense_time;
-    settings_num_of_rinses.up = &settings_service_cycle;
+    settings_num_of_rinses.up = &settings_dispense_time;
     settings_version.up = &settings_num_of_rinses;
     settings_exit.up = &settings_version;
 
     settings_set_time.down = &settings_dispense_time;
-    settings_dispense_time.down = &settings_service_cycle;
-    settings_service_cycle.down = &settings_num_of_rinses;
+    settings_dispense_time.down = &settings_num_of_rinses;
     settings_num_of_rinses.down = &settings_version;
     settings_version.down = &settings_exit;
     settings_exit.down = nullptr;
@@ -104,7 +91,7 @@ Menu main_menu_first_time = {
     Menu first_time_purge_and_rinse = {
     .tag = 0,
     .line1 = "                    ",
-    .line2 = "    Run 1st time    ",
+    .line2 = "    Run 1st Time    ",
     .parent = &main_menu_first_time,
     .child = nullptr,
     .up = nullptr,
@@ -144,7 +131,7 @@ Menu main_menu_manual_mode = {
     Menu manual_mode_rotary_valve_and_syringe = {
     .tag = 0,
     .line1 = "  Rotary Valve   ",
-    .line2 = "  & Syringe      ",
+    .line2 = "   & Syringe     ",
     .parent = &main_menu_manual_mode,
     .child = nullptr,
     .up = nullptr,
