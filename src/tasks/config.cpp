@@ -187,7 +187,6 @@ std::tuple<Status, uint16_t> get_dispense_time(uint8_t index)
     return std::make_tuple(status, dispense_time);
 }
 
-
 Status set_num_rinses(uint8_t num_rinses)
 {
     const auto params = std::make_tuple(num_rinses);
@@ -278,7 +277,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         config.as_words[index] = rtc.read_backup(index);
     }
 
-    const auto write_config = [&rtc](uint32_t(&config)[num_registers]) {
+    const auto write_config = [&rtc](uint32_t (&config)[num_registers]) {
         const auto size = num_registers;
         for (auto index = decltype(size) { 0 }; index < size; index++) {
             rtc.write_backup(index, config[index]);
