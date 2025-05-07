@@ -10,6 +10,8 @@
 
 #include "main.h"
 
+#include "timers.h"
+
 #include "commands/config.hpp"
 #include "commands/cycler.hpp"
 
@@ -34,8 +36,8 @@ namespace {
 #define FOR_ALL_THREAD_FLAGS(FUNC)                                                     \
     FUNC(MOVE_UP)                                                                      \
     FUNC(MOVE_DOWN)                                                                    \
-    FUNC(MOVE_UP_RELEASE)                                                              \
-    FUNC(MOVE_DOWN_RELEASE)                                                            \
+    FUNC(MOVE_UP_HOLDING)                                                              \
+    FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(SELECT)                                                                       \
     FUNC(TIMEOUT)
 
@@ -76,6 +78,7 @@ class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::SELECT); }
     void _on_release(void) override { }
+    void _on_hold(void) override {  }
     bool _button_pressed(void) override
     {
         return drivers::gpio::pins::USER_1.read() == GPIO_PIN_RESET;
@@ -85,7 +88,8 @@ private:
 class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN); }
-    void _on_release(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN_RELEASE); }
+    void _on_release(void) override { }
+    void _on_hold(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN_HOLDING); }
     bool _button_pressed(void) override
     {
         return drivers::gpio::pins::USER_2.read() == GPIO_PIN_RESET;
@@ -95,7 +99,8 @@ private:
 class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP); }
-    void _on_release(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP_RELEASE); }
+    void _on_release(void) override { }
+    void _on_hold(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP_HOLDING); }
     bool _button_pressed(void) override
     {
         return drivers::gpio::pins::USER_3.read() == GPIO_PIN_RESET;
@@ -407,17 +412,18 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
 
         int changing = 0;
+
         while (changing < 2) {
             display_mutex.acquire(osWaitForever);
+            display.line1_printf("       %02d:%02d        ", hours, minutes);
             switch (changing) {
                 case 0:
-                    display.line1_puts("       vv           ");
+                    display.line2_puts("       ^^           ");
                     break;
                 case 1:
-                    display.line1_puts("          vv        ");
+                    display.line2_puts("          ^^        ");
                     break;
             }
-            display.line2_printf("       %02d:%02d        ", hours, minutes);
             display_mutex.release();
 
             const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
@@ -429,6 +435,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             const auto flag = *iterable.begin();
             switch (flag) {
                 case ThreadFlag::MOVE_UP:
+                case ThreadFlag::MOVE_UP_HOLDING:
                     if (changing == 0) {
                         hours += increment;
                     }
@@ -438,6 +445,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
                     break;
                 case ThreadFlag::MOVE_DOWN:
+                case ThreadFlag::MOVE_DOWN_HOLDING:
                     if (changing == 0) {
                         hours -= increment;
                     }
@@ -521,15 +529,15 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         int changing = 0;
         while (changing < 2) {
             display_mutex.acquire(osWaitForever);
+            display.line1_printf("       %02d:%02d        ", hours, minutes);
             switch (changing) {
                 case 0:
-                    display.line1_puts("       vv           ");
+                    display.line2_puts("       ^^           ");
                     break;
                 case 1:
-                    display.line1_puts("          vv        ");
+                    display.line2_puts("          ^^        ");
                     break;
             }
-            display.line2_printf("       %02d:%02d        ", hours, minutes);
             display_mutex.release();
 
             const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
@@ -541,6 +549,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             const auto flag = *iterable.begin();
             switch (flag) {
                 case ThreadFlag::MOVE_UP:
+                case ThreadFlag::MOVE_UP_HOLDING:
                     if (changing == 0) {
                         hours += increment;
                     }
@@ -550,6 +559,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
                     break;
                 case ThreadFlag::MOVE_DOWN:
+                case ThreadFlag::MOVE_DOWN_HOLDING:
                     if (changing == 0) {
                         hours -= increment;
                     }

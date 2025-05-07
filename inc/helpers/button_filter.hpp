@@ -29,6 +29,13 @@
  * @brief Button filter helper class definition.
  */
 
+ /**
+  * Added button holding
+  * 
+  * @author Hunter Gensler <hunter.gensler@gmail.com>
+  * @date May 5th, 2025
+  */
+
 #pragma once
 
 #include "main.h"
@@ -114,6 +121,26 @@ private:
     virtual void _on_release(void) = 0;
 
     /**
+     * @brief Callback to call when the button is being held.
+     */
+    virtual void _on_hold(void) = 0;
+
+    /**
+     * @brief Definitions for button holding logic
+     * @details 
+     * _hold_ticks: the number of timer ticks after pressing the button without
+     *      releasing before the button is considered "held"
+     * _hold_timer_tick: the length of a timer tick (in ms)
+     * _held: the number of ticks elapsed since pressing the button without releasing
+     * _hold_timer: the timer for detecting when this button is held
+     * @note "this" is passed into the pvTimerGetTimerID parameter of xTimerCreate
+     */
+    int _hold_ticks = 4;
+    int _hold_timer_tick = 125;
+    int _held = 0;
+    TimerHandle_t _hold_timer = xTimerCreate("hold_timer", _hold_timer_tick, pdTRUE, (void*) this, _holding_timer_callback);
+
+    /**
      * @brief Helper method to determine if the button is in a "pressed" state.
      */
     virtual bool _button_pressed(void) = 0;
@@ -155,14 +182,27 @@ private:
         const bool pressed = _button_pressed();
         if (pressed and _state == PRESSING) {
             _on_press();
+            if (_hold_timer != NULL) xTimerStart(_hold_timer, 0);
         }
 
         const bool released = not pressed;
         if (released and _state == RELEASING) {
             _on_release();
+            if (_hold_timer != NULL) xTimerStop(_hold_timer, 0);
+            _held = 0;
         }
 
         _state = pressed ? PRESSED : RELEASED;
+    }
+
+    /// @brief Callback called by holding timer when it ends
+    static void _holding_timer_callback(TimerHandle_t timer) {
+        ButtonFilter* instance = static_cast<ButtonFilter*>(pvTimerGetTimerID(timer));
+        if (instance->_held >= instance->_hold_ticks) {
+            instance->_on_hold();
+        }
+
+        instance->_held++;
     }
 };
 
