@@ -457,7 +457,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
                 const uint32_t minutes = total_time / (60 * 1'000);
                 display.line1_puts("     ACTIVATING     ");
-                display.line2_printf("H:% 3dC         M:% 3d", liquid, minutes);
+                display.line2_printf("H:% 3dC         M:% 3d", heater, minutes);
 
                 // If heater on then timeout to push/pull is 30 sec, ekse 5 min
                 if (pushpull_time >= pushpull_timeout) {
