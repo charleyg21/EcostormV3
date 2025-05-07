@@ -428,34 +428,46 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             const auto flag = *iterable.begin();
             switch (flag) {
-            case ThreadFlag::MOVE_UP:
-                minutes += increment;
-                break;
-            case ThreadFlag::MOVE_DOWN:
-                minutes -= increment;
-                break;
-            case ThreadFlag::SELECT:
-                finished = true;
-                break;
-            case ThreadFlag::TIMEOUT:
-            case ThreadFlag::UNKNOWN:
-                break;
+                case ThreadFlag::MOVE_UP:
+                    if (changing == 0) {
+                        hours += increment;
+                    }
+                    else {
+                        minutes += increment;
+                    }
+
+                    break;
+                case ThreadFlag::MOVE_DOWN:
+                    if (changing == 0) {
+                        hours -= increment;
+                    }
+                    else {
+                        minutes -= increment;
+                    }
+
+                    break;
+                case ThreadFlag::SELECT:
+                    changing++;
+                    break;
+                case ThreadFlag::TIMEOUT:
+                case ThreadFlag::UNKNOWN:
+                    break;
             }
 
-            if (minutes >= 60) {
-                minutes -= 60;
-                hours++;
-                if (hours >= 24) {
-                    hours -= 24;
-                }
+            if (minutes > 59) {
+                minutes = 0;
             }
-
+            
             if (minutes < 0) {
-                minutes += 60;
-                hours--;
-                if (hours < 0) {
-                    hours += 24;
-                }
+                minutes = 59;
+            }
+
+            if (hours > 23) {
+                hours = 0;
+            }
+
+            if (hours < 0) {
+                hours = 23;
             }
         }
 
@@ -528,30 +540,30 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             const auto flag = *iterable.begin();
             switch (flag) {
-            case ThreadFlag::MOVE_UP:
-                if (changing == 0) {
-                    hours += increment;
-                }
-                else {
-                    minutes += increment;
-                }
+                case ThreadFlag::MOVE_UP:
+                    if (changing == 0) {
+                        hours += increment;
+                    }
+                    else {
+                        minutes += increment;
+                    }
 
-                break;
-            case ThreadFlag::MOVE_DOWN:
-                if (changing == 0) {
-                    hours -= increment;
-                }
-                else {
-                    minutes -= increment;
-                }
+                    break;
+                case ThreadFlag::MOVE_DOWN:
+                    if (changing == 0) {
+                        hours -= increment;
+                    }
+                    else {
+                        minutes -= increment;
+                    }
 
-                break;
-            case ThreadFlag::SELECT:
-                changing++;
-                break;
-            case ThreadFlag::TIMEOUT:
-            case ThreadFlag::UNKNOWN:
-                break;
+                    break;
+                case ThreadFlag::SELECT:
+                    changing++;
+                    break;
+                case ThreadFlag::TIMEOUT:
+                case ThreadFlag::UNKNOWN:
+                    break;
             }
 
             if (minutes > 59) {
