@@ -34,6 +34,8 @@ namespace {
 #define FOR_ALL_THREAD_FLAGS(FUNC)                                                     \
     FUNC(MOVE_UP)                                                                      \
     FUNC(MOVE_DOWN)                                                                    \
+    FUNC(MOVE_UP_RELEASE)                                                              \
+    FUNC(MOVE_DOWN_RELEASE)                                                            \
     FUNC(SELECT)                                                                       \
     FUNC(TIMEOUT)
 
@@ -83,7 +85,7 @@ private:
 class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN); }
-    void _on_release(void) override { }
+    void _on_release(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN_RELEASE); }
     bool _button_pressed(void) override
     {
         return drivers::gpio::pins::USER_2.read() == GPIO_PIN_RESET;
@@ -93,7 +95,7 @@ private:
 class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP); }
-    void _on_release(void) override { }
+    void _on_release(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP_RELEASE); }
     bool _button_pressed(void) override
     {
         return drivers::gpio::pins::USER_3.read() == GPIO_PIN_RESET;
@@ -385,7 +387,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto edit_dispense_time = [this, &display, &display_mutex](const Menu* menu) {
         int hours = 0;
         int minutes = 0;
-        constexpr int increment = 15;
+        constexpr int increment = 1;
 
         // Menu must be defined!
         if (menu == nullptr)
@@ -404,10 +406,17 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             minutes = dispense_time_ - (hours * 60);
         }
 
-        bool finished = false;
-        while (not finished) {
+        int changing = 0;
+        while (changing < 2) {
             display_mutex.acquire(osWaitForever);
-            display.line1_puts("                    ");
+            switch (changing) {
+                case 0:
+                    display.line1_puts("       vv           ");
+                    break;
+                case 1:
+                    display.line1_puts("          vv        ");
+                    break;
+            }
             display.line2_printf("       %02d:%02d        ", hours, minutes);
             display_mutex.release();
 
@@ -483,7 +492,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto edit_system_time = [this, &display, &display_mutex](const Menu* menu) {
         int hours = 0;
         int minutes = 0;
-        constexpr int increment = 15;
+        constexpr int increment = 1;
 
         {
             const auto [status, hours_, minutes_] = commands::config::get_time();
@@ -494,13 +503,20 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return nullptr;
             }
             hours = hours_;
-            minutes = increment * (minutes_ / increment);
+            minutes = minutes_;
         }
 
-        bool finished = false;
-        while (not finished) {
+        int changing = 0;
+        while (changing < 2) {
             display_mutex.acquire(osWaitForever);
-            display.line1_puts("                    ");
+            switch (changing) {
+                case 0:
+                    display.line1_puts("       vv           ");
+                    break;
+                case 1:
+                    display.line1_puts("          vv        ");
+                    break;
+            }
             display.line2_printf("       %02d:%02d        ", hours, minutes);
             display_mutex.release();
 
@@ -513,33 +529,45 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             const auto flag = *iterable.begin();
             switch (flag) {
             case ThreadFlag::MOVE_UP:
-                minutes += increment;
+                if (changing == 0) {
+                    hours += increment;
+                }
+                else {
+                    minutes += increment;
+                }
+
                 break;
             case ThreadFlag::MOVE_DOWN:
-                minutes -= increment;
+                if (changing == 0) {
+                    hours -= increment;
+                }
+                else {
+                    minutes -= increment;
+                }
+
                 break;
             case ThreadFlag::SELECT:
-                finished = true;
+                changing++;
                 break;
             case ThreadFlag::TIMEOUT:
             case ThreadFlag::UNKNOWN:
                 break;
             }
 
-            if (minutes >= 60) {
-                minutes -= 60;
-                hours++;
-                if (hours >= 24) {
-                    hours -= 24;
-                }
+            if (minutes > 59) {
+                minutes = 0;
+            }
+            
+            if (minutes < 0) {
+                minutes = 59;
             }
 
-            if (minutes < 0) {
-                minutes += 60;
-                hours--;
-                if (hours < 0) {
-                    hours += 24;
-                }
+            if (hours > 23) {
+                hours = 0;
+            }
+
+            if (hours < 0) {
+                hours = 23;
             }
         }
 
