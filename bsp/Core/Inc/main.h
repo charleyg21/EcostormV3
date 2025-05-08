@@ -64,7 +64,7 @@ void Error_Handler(void);
 #ifdef DEBUG
 #define VERSION_STRING "    v.DEBUG         "
 #else
-#define VERSION_STRING "      YOUR MUM      " //"    v2.0.5b         "
+#define VERSION_STRING "      BRUHHHHH      " //"    v2.0.5b         "
 #endif
 
 #define LCD_RESET_Pin GPIO_PIN_11
