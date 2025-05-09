@@ -126,13 +126,12 @@ private:
     virtual void _on_hold(void) = 0;
 
     /**
-     * @brief Definitions for button holding logic
-     * @details 
-     * _hold_ticks: the number of timer ticks after pressing the button without
+     * @brief Definitions for button holding logic 
+     * @def _hold_ticks: the number of timer ticks after pressing the button without
      *      releasing before the button is considered "held"
-     * _hold_timer_tick: the length of a timer tick (in ms)
-     * _held: the number of ticks elapsed since pressing the button without releasing
-     * _hold_timer: the timer for detecting when this button is held
+     * @def _hold_timer_tick: the length of a timer tick (in ms)
+     * @def _held: the number of ticks elapsed since pressing the button without releasing
+     * @def _hold_timer: the timer for detecting when this button is held
      * @note "this" is passed into the pvTimerGetTimerID parameter of xTimerCreate
      */
     int _hold_ticks = 4;
