@@ -615,7 +615,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             commands::config::set_num_rinses(
                 3); // TOOD: change 1min rinse time to 1.5min
 
-            // Set dispense time, 1 am )i.e. 60 min total)
+            // Set dispense time to 1 am (i.e. 60 minutes after midnight)
             commands::config::set_dispense_time(0, 60);
 
             // 90-day service cycle
