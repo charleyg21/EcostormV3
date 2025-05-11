@@ -39,7 +39,8 @@ namespace {
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(SELECT)                                                                       \
-    FUNC(TIMEOUT)
+    FUNC(TIMEOUT)                                                                      \
+    FUNC(SLEEP)                                                                        \
 
 enum class ThreadFlag : uint32_t {
 #define DECLARE_ENUM(FLAG) FLAG,
@@ -130,6 +131,11 @@ FOR_ALL_BUTTONS(DEFINE_BUTTON_CALLBACKS)
 
 } // namespace drivers::gpio::pins::types
 
+
+void _sleeping_timer_callback(drivers::Display display){
+    display.line1_puts("    Ecostorm  XL    ");
+    display.line2_puts("--------------------");
+}
 //////////////////////
 // UI thread target //
 //////////////////////
@@ -646,8 +652,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
      #include "ui/menu_items.inc"
 
     // clang-format on
-
+    #define SLEEP_TIME 600000
     const Menu* menu = main_menu;
+    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdTRUE, (void*) this, _sleeping_timer_callback(display));
 
     for (;;) {
         display_mutex.acquire(osWaitForever);
@@ -666,12 +673,15 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         switch (flag) {
         case ThreadFlag::MOVE_UP:
             menu = menu->move_up();
+            xTimerReset(_sleep_timer);
             break;
         case ThreadFlag::MOVE_DOWN:
             menu = menu->move_down();
+            xTimerReset(_sleep_timer);
             break;
         case ThreadFlag::SELECT:
             menu = menu->select();
+            xTimerReset(_sleep_timer);
             break;
         case ThreadFlag::TIMEOUT:
         case ThreadFlag::UNKNOWN:
