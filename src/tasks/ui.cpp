@@ -145,6 +145,10 @@ void _sleeping_timer_callback(TimerHandle_t timer){
     drivers::Display* display = static_cast<drivers::Display*>(pvTimerGetTimerID(timer));
     display->line1_puts("    Ecostorm  XL    ");
     display->line2_puts("--------------------");
+    
+    auto& LCD_BL = drivers::gpio::pins::LCD_BL;
+    LCD_BL.reset();
+
 }
 //////////////////////
 // UI thread target //
@@ -153,7 +157,6 @@ void _sleeping_timer_callback(TimerHandle_t timer){
 void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     osMutexId_t display_mutex_handle)
 {
-    #define ASLEEP false
     filters::init_all();
     using namespace ui;
 
@@ -694,18 +697,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         case ThreadFlag::AWAKE:
             menu = main_menu;
             xTimerReset(_sleep_timer, 0);
+            LCD_BL.set();
             break;
         case ThreadFlag::MOVE_UP:
             menu = menu->move_up();
-            xTimerReset(_sleep_timer, 0);
             break;
         case ThreadFlag::MOVE_DOWN:
             menu = menu->move_down();
-            xTimerReset(_sleep_timer, 0);
             break;
         case ThreadFlag::SELECT:
             menu = menu->select();
-            xTimerReset(_sleep_timer, 0);
             break;
         case ThreadFlag::TIMEOUT:
         case ThreadFlag::UNKNOWN:
