@@ -39,8 +39,7 @@ namespace {
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(SELECT)                                                                       \
-    FUNC(TIMEOUT)                                                                      \
-    FUNC(AWAKE)                                                                        \
+    FUNC(TIMEOUT)                                                                      
 
 enum class ThreadFlag : uint32_t {
 #define DECLARE_ENUM(FLAG) FLAG,
@@ -79,7 +78,6 @@ class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { 
         THREAD.set_flag(::ThreadFlag::SELECT); 
-        THREAD.set_flag(::ThreadFlag::AWAKE); 
     }
     void _on_release(void) override { }
     void _on_hold(void) override {  }
@@ -93,7 +91,6 @@ class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { 
         THREAD.set_flag(::ThreadFlag::MOVE_DOWN);
-        THREAD.set_flag(::ThreadFlag::AWAKE); 
     }
     void _on_release(void) override { }
     void _on_hold(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN_HOLDING); }
@@ -107,7 +104,6 @@ class : public helpers::ButtonFilter {
 private:
     void _on_press(void) override { 
         THREAD.set_flag(::ThreadFlag::MOVE_UP); 
-        THREAD.set_flag(::ThreadFlag::AWAKE); 
     }
     void _on_release(void) override { }
     void _on_hold(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP_HOLDING); }
@@ -142,6 +138,8 @@ FOR_ALL_BUTTONS(DEFINE_BUTTON_CALLBACKS)
 
 
 void _sleeping_timer_callback(TimerHandle_t timer){
+    using Display = drivers::Display;
+
     void** values = static_cast<void**>(pvTimerGetTimerID(timer));
     Display* display = (Display*) values[0];
     bool* awake = (bool*) values[1];
@@ -681,7 +679,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
      #include "ui/menu_items.inc"
 
     // clang-format on
-    #define SLEEP_TIME 5000
+    #define SLEEP_TIME 600000
     const Menu* menu = main_menu;
     bool awake = true;
 
@@ -689,10 +687,15 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     callback_values[0] = (void*) &display;
     callback_values[1] = (void*) &awake;
 
-    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdTRUE, callback_values, _sleeping_timer_callback);
-    THREAD.set_flag(::ThreadFlag::AWAKE);
+    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdFALSE, callback_values, _sleeping_timer_callback);
  
     xTimerStart(_sleep_timer, 0);
+
+    const auto awaken = [&]() {
+        menu = main_menu;
+        LCD_BL.set();
+        awake = true;
+    };
 
     for (;;) {
         display_mutex.acquire(osWaitForever);
@@ -710,22 +713,38 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         const auto flag = *iterable.begin();
         
         switch (flag) {
-        case ThreadFlag::AWAKE:
-            if (!awake) {
-                menu = main_menu;
-                xTimerReset(_sleep_timer, 0);
-                LCD_BL.set();
-                awake = true;
-                break;
-            }
         case ThreadFlag::MOVE_UP:
-            menu = menu->move_up();
+            if (awake) {
+                menu = menu->move_up();
+            }
+            else {
+                awaken();
+            }
+
+            xTimerReset(_sleep_timer, 0);
+
             break;
         case ThreadFlag::MOVE_DOWN:
-            menu = menu->move_down();
+            if (awake) {
+                menu = menu->move_down();
+            }
+            else {
+                awaken();
+            }
+
+            xTimerReset(_sleep_timer, 0);
+
             break;
         case ThreadFlag::SELECT:
-            menu = menu->select();
+            if (awake) {
+                menu = menu->select();
+            }
+            else {
+                awaken();
+            }
+
+            xTimerReset(_sleep_timer, 0);
+
             break;
         case ThreadFlag::TIMEOUT:
         case ThreadFlag::UNKNOWN:
