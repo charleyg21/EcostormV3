@@ -142,13 +142,16 @@ FOR_ALL_BUTTONS(DEFINE_BUTTON_CALLBACKS)
 
 
 void _sleeping_timer_callback(TimerHandle_t timer){
-    drivers::Display* display = static_cast<drivers::Display*>(pvTimerGetTimerID(timer));
+    void** values = static_cast<void**>(pvTimerGetTimerID(timer));
+    Display* display = (Display*) values[0];
+    bool* awake = (bool*) values[1];
+
     display->line1_puts("    Ecostorm  XL    ");
     display->line2_puts("--------------------");
     
     auto& LCD_BL = drivers::gpio::pins::LCD_BL;
     LCD_BL.reset();
-
+    *awake = false;
 }
 //////////////////////
 // UI thread target //
@@ -680,10 +683,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     // clang-format on
     #define SLEEP_TIME 5000
     const Menu* menu = main_menu;
-    
+    bool awake = true;
 
-    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdTRUE, (void*) &display, _sleeping_timer_callback);
-    
+    void* callback_values[2];
+    callback_values[0] = (void*) &display;
+    callback_values[1] = (void*) &awake;
+
+    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdTRUE, callback_values, _sleeping_timer_callback);
+    THREAD.set_flag(::ThreadFlag::AWAKE);
  
     xTimerStart(_sleep_timer, 0);
 
@@ -701,14 +708,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
 
         const auto flag = *iterable.begin();
-
         
         switch (flag) {
         case ThreadFlag::AWAKE:
-            menu = main_menu;
-            xTimerReset(_sleep_timer, 0);
-            LCD_BL.set();
-            break;
+            if (!awake) {
+                menu = main_menu;
+                xTimerReset(_sleep_timer, 0);
+                LCD_BL.set();
+                awake = true;
+                break;
+            }
         case ThreadFlag::MOVE_UP:
             menu = menu->move_up();
             break;
