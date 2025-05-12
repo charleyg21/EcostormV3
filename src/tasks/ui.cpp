@@ -687,6 +687,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     callback_values[0] = (void*) &display;
     callback_values[1] = (void*) &awake;
 
+    // TODO: fix sleep mid-cycle
     TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdFALSE, callback_values, _sleeping_timer_callback);
  
     xTimerStart(_sleep_timer, 0);
