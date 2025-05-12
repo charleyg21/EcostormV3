@@ -20,7 +20,9 @@
     FUNC(REHOME)                                                                       \
     FUNC(PRIME)                                                                        \
     FUNC(CYCLE)                                                                        \
-    FUNC(RINSE)
+    FUNC(RINSE)                                                                        \
+    FUNC(MANUAL_RINSE)                                                                 \
+    FUNC(ROT_SYRINGE_TEST)
 
 namespace commands {
 namespace cycler {
@@ -34,6 +36,8 @@ namespace cycler {
     Status prime(void);
     Status cycle(void);
     Status rinse(void);
+    Status manual_rinse(void);
+    Status rot_syringe_test(void);
 } // namespace cycler
 
 template <> struct Signature<cycler::REHOME> {
@@ -52,6 +56,16 @@ template <> struct Signature<cycler::CYCLE> {
 };
 
 template <> struct Signature<cycler::RINSE> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<Status>;
+};
+
+template <> struct Signature<cycler::MANUAL_RINSE> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<Status>;
+};
+
+template <> struct Signature<cycler::ROT_SYRINGE_TEST> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<Status>;
 };

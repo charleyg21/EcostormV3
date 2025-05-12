@@ -282,6 +282,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto manual_rinse = [](const Menu* menu) {
+        commands::cycler::manual_rinse();
+        return nullptr;
+    };
+
+    const auto rot_syringe_test = [](const Menu* menu) {
+        commands::cycler::rot_syringe_test();
+        return nullptr;
+    };
+
     const auto edit_num_rinses = [this, &display, &display_mutex](const Menu* menu) {
         int num_rinses = 0;
 
