@@ -679,7 +679,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
      #include "ui/menu_items.inc"
 
     // clang-format on
-    #define SLEEP_TIME 600000
+    #define SLEEP_TIME 5000
     const Menu* menu = main_menu;
     bool awake = true;
 
