@@ -136,19 +136,19 @@ Menu main_menu_manual_mode = {
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented,
+    .callback = rot_syringe_test,
     };
     main_menu_manual_mode.child = &manual_mode_rotary_valve_and_syringe;
 
     Menu manual_mode_flush = {
     .tag = 0,
     .line1 = "                 ",
-    .line2 = "      Flush      ",
+    .line2 = "      Rinse      ",
     .parent = &main_menu_manual_mode,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented, //flush not implemented yet
+    .callback = manual_rinse,
     };
 
     Menu manual_mode_rehome = {

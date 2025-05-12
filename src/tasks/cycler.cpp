@@ -152,6 +152,34 @@ Status rinse(void)
     return defines::status::map_from(command_status);
 }
 
+Status manual_rinse(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<MANUAL_RINSE> return_value {};
+
+    const auto send_status = send_and_block<MANUAL_RINSE>(params, return_value);
+    if (not defines::status::is_ok(send_status)) {
+        return defines::status::map_from(send_status);
+    }
+
+    const auto [command_status] = return_value;
+    return defines::status::map_from(command_status);
+}
+
+Status rot_syringe_test(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<ROT_SYRINGE_TEST> return_value {};
+
+    const auto send_status = send_and_block<ROT_SYRINGE_TEST>(params, return_value);
+    if (not defines::status::is_ok(send_status)) {
+        return defines::status::map_from(send_status);
+    }
+
+    const auto [command_status] = return_value;
+    return defines::status::map_from(command_status);
+}
+
 } // namespace commands::cycler
 
 /////////////////////////
@@ -281,6 +309,85 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         const auto move_status = valve::move_to(valve::Position::HOME);
         return defines::status::map_from(move_status);
+    };
+
+    const auto manual_rinse = [&display](void) {
+        using namespace commands;
+
+        display.line1_puts("      RINSING       ");
+        display.line2_puts("                    ");
+
+        drivers::gpio::pins::SOL_VALVE.set();
+
+        osDelay(10'000);
+
+        drivers::gpio::pins::SOL_VALVE.reset();
+
+        return Status::OK;
+    };
+
+    const auto rot_syringe_test = [&display](void) {
+        using namespace commands;
+
+        const auto pull_status = [&display]() {
+            display.line1_puts("       DOSING       ");
+            display.line2_puts("       WATER        ");
+
+            auto status = valve::move_to(valve::Position::WATER_IN);
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+
+            const uint32_t dosing_water_ml = 30;
+            status = syringe::pull(dosing_water_ml);
+            if (not defines::status::is_ok(status)) {
+                return status;
+            }
+
+            return Status::OK;
+        }();
+
+        if (defines::status::is_ok(pull_status)) {
+            display.line1_puts("       DOSING       ");
+            display.line2_puts("     COMPLETED      ");
+        } else {
+            display.line1_puts("       DOSING       ");
+            display.line2_puts("       FAILED       ");
+        }
+        osDelay(3'000);
+
+        display.line1_puts("     DISPENSING     ");
+        display.line2_puts("        ...         ");
+
+        const auto dispense_status = []() {
+            auto status = valve::move_to(valve::Position::WATER_OUT);
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+
+            status = syringe::rehome();
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+
+            status = valve::move_to(valve::Position::HOME);
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+
+            return Status::OK;
+        }();
+
+        if (defines::status::is_ok(dispense_status)) {
+            display.line1_puts("      DISPENSE      ");
+            display.line2_puts("      COMPLETED     ");
+        } else {
+            display.line1_puts("      DISPENSE      ");
+            display.line2_puts("       FAILED       ");
+        }
+        osDelay(3'000);
+
+        return Status::OK;
     };
 
     const auto prime = [&display, &rinse, &rehome_system](void) {
@@ -594,6 +701,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return Signature<CYCLE>::ReturnValue { status };
     };
 
+    const auto handle_manual_rinse = [&manual_rinse](Signature<MANUAL_RINSE>::Parameters params) {
+        const auto status = manual_rinse();
+        return Signature<MANUAL_RINSE>::ReturnValue { status };
+    };
+
+    const auto handle_rot_syringe_test = [&rot_syringe_test](Signature<ROT_SYRINGE_TEST>::Parameters params) {
+        const auto status = rot_syringe_test();
+        return Signature<MANUAL_RINSE>::ReturnValue { status };
+    };
+
     while (true) {
         const uint32_t flags = _wait_flags(osFlagsWaitAny, osWaitForever);
         disable_gpio_interrupts();
@@ -614,6 +731,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             }
             case ThreadFlag::RINSE: {
                 handle_queue<RINSE>(RINSE_QUEUE, handle_rinse);
+                break;
+            }
+            case ThreadFlag::MANUAL_RINSE: {
+                handle_queue<MANUAL_RINSE>(MANUAL_RINSE_QUEUE, handle_manual_rinse);
+                break;
+            }
+            case ThreadFlag::ROT_SYRINGE_TEST: {
+                handle_queue<MANUAL_RINSE>(ROT_SYRINGE_TEST_QUEUE, handle_rot_syringe_test);
                 break;
             }
             case ThreadFlag::UNKNOWN: {
