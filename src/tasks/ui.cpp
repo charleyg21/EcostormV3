@@ -474,7 +474,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 case ThreadFlag::SELECT:
                     changing++;
                     break;
-                case ThreadFlag::SLEEP:
                 case ThreadFlag::TIMEOUT:
                 case ThreadFlag::UNKNOWN:
                     break;
@@ -589,7 +588,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 case ThreadFlag::SELECT:
                     changing++;
                     break;
-                case ThreadFlag::SLEEP:
                 case ThreadFlag::TIMEOUT:
                 case ThreadFlag::UNKNOWN:
                     break;
@@ -669,7 +667,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     // clang-format on
     #define SLEEP_TIME 5000
     const Menu* menu = main_menu;
-    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdTRUE, (void*) display, _sleeping_timer_callback);
+    
+
+    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdTRUE, (void*) &display, _sleeping_timer_callback);
+    
+ 
     xTimerStart(_sleep_timer, 0);
 
     for (;;) {
