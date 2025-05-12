@@ -39,7 +39,8 @@ namespace {
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(SELECT)                                                                       \
-    FUNC(TIMEOUT)
+    FUNC(TIMEOUT)                                                                      \
+    FUNC(AWAKE)                                                                        \
 
 enum class ThreadFlag : uint32_t {
 #define DECLARE_ENUM(FLAG) FLAG,
@@ -76,7 +77,10 @@ namespace filters {
 
 class : public helpers::ButtonFilter {
 private:
-    void _on_press(void) override { THREAD.set_flag(::ThreadFlag::SELECT); }
+    void _on_press(void) override { 
+        THREAD.set_flag(::ThreadFlag::SELECT); 
+        THREAD.set_flag(::ThreadFlag::AWAKE); 
+    }
     void _on_release(void) override { }
     void _on_hold(void) override {  }
     bool _button_pressed(void) override
@@ -87,7 +91,10 @@ private:
 
 class : public helpers::ButtonFilter {
 private:
-    void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN); }
+    void _on_press(void) override { 
+        THREAD.set_flag(::ThreadFlag::MOVE_DOWN);
+        THREAD.set_flag(::ThreadFlag::AWAKE); 
+    }
     void _on_release(void) override { }
     void _on_hold(void) override { THREAD.set_flag(::ThreadFlag::MOVE_DOWN_HOLDING); }
     bool _button_pressed(void) override
@@ -98,7 +105,10 @@ private:
 
 class : public helpers::ButtonFilter {
 private:
-    void _on_press(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP); }
+    void _on_press(void) override { 
+        THREAD.set_flag(::ThreadFlag::MOVE_UP); 
+        THREAD.set_flag(::ThreadFlag::AWAKE); 
+    }
     void _on_release(void) override { }
     void _on_hold(void) override { THREAD.set_flag(::ThreadFlag::MOVE_UP_HOLDING); }
     bool _button_pressed(void) override
@@ -130,6 +140,16 @@ FOR_ALL_BUTTONS(DEFINE_BUTTON_CALLBACKS)
 
 } // namespace drivers::gpio::pins::types
 
+
+void _sleeping_timer_callback(TimerHandle_t timer){
+    drivers::Display* display = static_cast<drivers::Display*>(pvTimerGetTimerID(timer));
+    display->line1_puts("    Ecostorm  XL    ");
+    display->line2_puts("--------------------");
+    
+    auto& LCD_BL = drivers::gpio::pins::LCD_BL;
+    LCD_BL.reset();
+
+}
 //////////////////////
 // UI thread target //
 //////////////////////
@@ -574,6 +594,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 case ThreadFlag::TIMEOUT:
                 case ThreadFlag::UNKNOWN:
                     break;
+              
+                
             }
 
             if (minutes > 59) {
@@ -646,8 +668,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
      #include "ui/menu_items.inc"
 
     // clang-format on
-
+    #define SLEEP_TIME 5000
     const Menu* menu = main_menu;
+    
+
+    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdTRUE, (void*) &display, _sleeping_timer_callback);
+    
+ 
+    xTimerStart(_sleep_timer, 0);
 
     for (;;) {
         display_mutex.acquire(osWaitForever);
@@ -663,7 +691,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
 
         const auto flag = *iterable.begin();
+
+        
         switch (flag) {
+        case ThreadFlag::AWAKE:
+            menu = main_menu;
+            xTimerReset(_sleep_timer, 0);
+            LCD_BL.set();
+            break;
         case ThreadFlag::MOVE_UP:
             menu = menu->move_up();
             break;
