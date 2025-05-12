@@ -220,6 +220,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             case ThreadFlag::SELECT:
                 finished = true;
                 break;
+            case ThreadFlag::SLEEP:
             case ThreadFlag::TIMEOUT:
             case ThreadFlag::UNKNOWN:
                 break;
@@ -307,6 +308,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             case ThreadFlag::SELECT:
                 finished = true;
                 break;
+            case ThreadFlag::SLEEP:
             case ThreadFlag::TIMEOUT:
             case ThreadFlag::UNKNOWN:
                 break;
@@ -373,6 +375,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                   case ThreadFlag::SELECT:
                       finished = true;
                       break;
+                  case ThreadFlag::SLEEP:
                   case ThreadFlag::TIMEOUT:
                   case ThreadFlag::UNKNOWN:
                       num_service_cycles = 90;
@@ -463,6 +466,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 case ThreadFlag::SELECT:
                     changing++;
                     break;
+                case ThreadFlag::SLEEP:
                 case ThreadFlag::TIMEOUT:
                 case ThreadFlag::UNKNOWN:
                     break;
