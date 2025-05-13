@@ -129,7 +129,7 @@ namespace ui {
         THREAD.set_flag(::ThreadFlag::CANCEL_SLEEP_TIMER);
     }
 
-    void resume_sleep_timer() {
+    void restart_sleep_timer() {
         THREAD.set_flag(::ThreadFlag::RESTART_SLEEP_TIMER);
     }
 
