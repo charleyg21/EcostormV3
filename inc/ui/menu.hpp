@@ -14,6 +14,12 @@
 namespace ui {
 
 /**
+ * Control holding awake
+ */
+void start_holding_awake();
+void end_holding_awake();
+
+/**
  * Model a node within a menu hierarchy.
  */
 struct Menu {
@@ -69,7 +75,9 @@ struct Menu {
      */
     const Menu* select(void) const
     {
+        if (callback) ui::start_holding_awake();
         const auto result = (callback) ? callback(this) : nullptr;
+        if (callback) ui::end_holding_awake();
         return (result) ? result : ((child) ? child : this);
     }
 

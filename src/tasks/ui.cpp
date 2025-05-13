@@ -39,7 +39,7 @@ namespace {
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(SELECT)                                                                       \
-    FUNC(TIMEOUT)                                                                      
+    FUNC(TIMEOUT)                                                                                                                              
 
 enum class ThreadFlag : uint32_t {
 #define DECLARE_ENUM(FLAG) FLAG,
@@ -122,6 +122,26 @@ void init_all(void)
 
 } // namespace filters
 
+namespace ui {
+    #define SLEEP_TIME 5000
+    bool awake = true;
+    bool hold_awake = false;
+    TimerHandle_t _sleep_timer = NULL;
+
+    void start_holding_awake() {
+        if (_sleep_timer) xTimerStop(_sleep_timer, 0);
+        auto& LCD_BL = drivers::gpio::pins::LCD_BL;
+        LCD_BL.set();
+        hold_awake = true;
+    }
+
+    void end_holding_awake() {
+        if (_sleep_timer) xTimerReset(_sleep_timer, 0);
+        awake = true;
+        hold_awake = false;
+    }
+}
+
 ////////////////////////////
 // GPIO button callbacks. //
 ////////////////////////////
@@ -140,17 +160,16 @@ FOR_ALL_BUTTONS(DEFINE_BUTTON_CALLBACKS)
 void _sleeping_timer_callback(TimerHandle_t timer){
     using Display = drivers::Display;
 
-    void** values = static_cast<void**>(pvTimerGetTimerID(timer));
-    Display* display = (Display*) values[0];
-    bool* awake = (bool*) values[1];
+    Display* display = static_cast<Display*>(pvTimerGetTimerID(timer));
 
     display->line1_puts("    Ecostorm  XL    ");
     display->line2_puts("--------------------");
     
     auto& LCD_BL = drivers::gpio::pins::LCD_BL;
     LCD_BL.reset();
-    *awake = false;
+    ui::awake = false;
 }
+
 //////////////////////
 // UI thread target //
 //////////////////////
@@ -679,17 +698,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
      #include "ui/menu_items.inc"
 
     // clang-format on
-    #define SLEEP_TIME 5000
     const Menu* menu = main_menu;
-    bool awake = true;
-
-    void* callback_values[2];
-    callback_values[0] = (void*) &display;
-    callback_values[1] = (void*) &awake;
 
     // TODO: fix sleep mid-cycle
-    TimerHandle_t _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdFALSE, callback_values, _sleeping_timer_callback);
- 
+    _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdFALSE, (void*) &display, _sleeping_timer_callback);
     xTimerStart(_sleep_timer, 0);
 
     const auto awaken = [&]() {
@@ -715,36 +727,36 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         
         switch (flag) {
         case ThreadFlag::MOVE_UP:
-            if (awake) {
+            if (awake && !hold_awake) {
                 menu = menu->move_up();
             }
             else {
                 awaken();
             }
 
-            xTimerReset(_sleep_timer, 0);
+            if (!hold_awake) xTimerReset(_sleep_timer, 0);
 
             break;
         case ThreadFlag::MOVE_DOWN:
-            if (awake) {
+            if (awake && !hold_awake) {
                 menu = menu->move_down();
             }
             else {
                 awaken();
             }
 
-            xTimerReset(_sleep_timer, 0);
+            if (!hold_awake) xTimerReset(_sleep_timer, 0);
 
             break;
         case ThreadFlag::SELECT:
-            if (awake) {
+            if (awake && !hold_awake) {
                 menu = menu->select();
             }
             else {
                 awaken();
             }
 
-            xTimerReset(_sleep_timer, 0);
+            if (!hold_awake) xTimerReset(_sleep_timer, 0);
 
             break;
         case ThreadFlag::TIMEOUT:

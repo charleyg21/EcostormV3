@@ -18,6 +18,8 @@
 #include "commands/thermocouple.hpp"
 #include "commands/valve.hpp"
 
+#include "ui/menu.hpp"
+
 #include "drivers/display.hpp"
 #include "helpers/cmsis_os.hpp"
 
@@ -98,6 +100,7 @@ namespace commands::cycler {
 
 Status rehome(void)
 {
+    ui::start_holding_awake();
     const auto params = std::make_tuple();
     ReturnValue<REHOME> return_value {};
 
@@ -107,11 +110,13 @@ Status rehome(void)
     }
 
     const auto [command_status] = return_value;
+    ui::end_holding_awake();
     return defines::status::map_from(command_status);
 }
 
 Status prime(void)
 {
+    ui::start_holding_awake();
     const auto params = std::make_tuple();
     ReturnValue<PRIME> return_value {};
 
@@ -121,11 +126,13 @@ Status prime(void)
     }
 
     const auto [command_status] = return_value;
+    ui::end_holding_awake();
     return defines::status::map_from(command_status);
 }
 
 Status cycle(void)
 {
+    ui::start_holding_awake();
     const auto params = std::make_tuple();
     ReturnValue<CYCLE> return_value {};
 
@@ -135,11 +142,13 @@ Status cycle(void)
     }
 
     const auto [command_status] = return_value;
+    ui::end_holding_awake();
     return defines::status::map_from(command_status);
 }
 
 Status rinse(void)
 {
+    ui::start_holding_awake();
     const auto params = std::make_tuple();
     ReturnValue<RINSE> return_value {};
 
@@ -149,11 +158,13 @@ Status rinse(void)
     }
 
     const auto [command_status] = return_value;
+    ui::end_holding_awake();
     return defines::status::map_from(command_status);
 }
 
 Status manual_rinse(void)
 {
+    ui::start_holding_awake();
     const auto params = std::make_tuple();
     ReturnValue<MANUAL_RINSE> return_value {};
 
@@ -163,11 +174,13 @@ Status manual_rinse(void)
     }
 
     const auto [command_status] = return_value;
+    ui::end_holding_awake();
     return defines::status::map_from(command_status);
 }
 
 Status rot_syringe_test(void)
 {
+    ui::start_holding_awake();
     const auto params = std::make_tuple();
     ReturnValue<ROT_SYRINGE_TEST> return_value {};
 
@@ -177,6 +190,7 @@ Status rot_syringe_test(void)
     }
 
     const auto [command_status] = return_value;
+    ui::end_holding_awake();
     return defines::status::map_from(command_status);
 }
 
@@ -317,11 +331,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         display.line1_puts("      RINSING       ");
         display.line2_puts("                    ");
 
-        drivers::gpio::pins::SOL_VALVE.set();
+        //drivers::gpio::pins::SOL_VALVE.set();
 
         osDelay(10'000);
 
-        drivers::gpio::pins::SOL_VALVE.reset();
+        //drivers::gpio::pins::SOL_VALVE.reset();
 
         return Status::OK;
     };
