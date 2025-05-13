@@ -39,7 +39,9 @@ namespace {
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(SELECT)                                                                       \
-    FUNC(TIMEOUT)                                                                      
+    FUNC(TIMEOUT)                                                                      \
+    FUNC(CANCEL_SLEEP_TIMER)                                                           \
+    FUNC(RESTART_SLEEP_TIMER)                                                          
 
 enum class ThreadFlag : uint32_t {
 #define DECLARE_ENUM(FLAG) FLAG,
@@ -122,6 +124,18 @@ void init_all(void)
 
 } // namespace filters
 
+namespace ui {
+    void cancel_sleep_timer() {
+        THREAD.set_flag(::ThreadFlag::CANCEL_SLEEP_TIMER);
+    }
+
+    void resume_sleep_timer() {
+        THREAD.set_flag(::ThreadFlag::RESTART_SLEEP_TIMER);
+    }
+
+    bool sleep_timer_running = true;
+}
+
 ////////////////////////////
 // GPIO button callbacks. //
 ////////////////////////////
@@ -151,6 +165,7 @@ void _sleeping_timer_callback(TimerHandle_t timer){
     LCD_BL.reset();
     *awake = false;
 }
+
 //////////////////////
 // UI thread target //
 //////////////////////
@@ -714,37 +729,46 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         const auto flag = *iterable.begin();
         
         switch (flag) {
+        case ThreadFlag::CANCEL_SLEEP_TIMER:
+            xTimerStop(_sleep_timer, 0);
+            sleep_timer_running = false;
+            break;
+        case ThreadFlag::RESTART_SLEEP_TIMER:
+            xTimerReset(_sleep_timer, 0);
+            sleep_timer_running = true;
+            awaken();
+            break;
         case ThreadFlag::MOVE_UP:
-            if (awake) {
+            if (awake && sleep_timer_running) {
                 menu = menu->move_up();
             }
             else {
                 awaken();
             }
 
-            xTimerReset(_sleep_timer, 0);
+            if (sleep_timer_running) xTimerReset(_sleep_timer, 0);
 
             break;
         case ThreadFlag::MOVE_DOWN:
-            if (awake) {
+            if (awake && sleep_timer_running) {
                 menu = menu->move_down();
             }
             else {
                 awaken();
             }
 
-            xTimerReset(_sleep_timer, 0);
+            if (sleep_timer_running) xTimerReset(_sleep_timer, 0);
 
             break;
         case ThreadFlag::SELECT:
-            if (awake) {
+            if (awake && sleep_timer_running) {
                 menu = menu->select();
             }
             else {
                 awaken();
             }
 
-            xTimerReset(_sleep_timer, 0);
+            if (sleep_timer_running) xTimerReset(_sleep_timer, 0);
 
             break;
         case ThreadFlag::TIMEOUT:

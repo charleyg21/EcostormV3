@@ -18,6 +18,8 @@
 #include "commands/thermocouple.hpp"
 #include "commands/valve.hpp"
 
+#include "ui/menu.hpp"
+
 #include "drivers/display.hpp"
 #include "helpers/cmsis_os.hpp"
 
@@ -682,32 +684,44 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     using namespace commands::cycler;
 
     const auto handle_rehome = [&rehome_system](Signature<REHOME>::Parameters params) {
+        ui::cancel_sleep_timer();
         const auto status = rehome_system();
+        ui::restart_sleep_timer();
         return Signature<REHOME>::ReturnValue { status };
     };
 
     const auto handle_prime = [&prime](Signature<PRIME>::Parameters params) {
+        ui::cancel_sleep_timer();
         const auto status = prime();
+        ui::restart_sleep_timer();
         return Signature<PRIME>::ReturnValue { status };
     };
 
     const auto handle_cycle = [&cycle](Signature<CYCLE>::Parameters params) {
+        ui::cancel_sleep_timer();
         const auto status = cycle();
+        ui::restart_sleep_timer();
         return Signature<CYCLE>::ReturnValue { status };
     };
 
     const auto handle_rinse = [&rinse](Signature<RINSE>::Parameters params) {
+        ui::cancel_sleep_timer();
         const auto status = rinse();
+        ui::restart_sleep_timer();
         return Signature<CYCLE>::ReturnValue { status };
     };
 
     const auto handle_manual_rinse = [&manual_rinse](Signature<MANUAL_RINSE>::Parameters params) {
+        ui::cancel_sleep_timer();
         const auto status = manual_rinse();
+        ui::restart_sleep_timer();
         return Signature<MANUAL_RINSE>::ReturnValue { status };
     };
 
     const auto handle_rot_syringe_test = [&rot_syringe_test](Signature<ROT_SYRINGE_TEST>::Parameters params) {
+        ui::cancel_sleep_timer();
         const auto status = rot_syringe_test();
+        ui::restart_sleep_timer();
         return Signature<MANUAL_RINSE>::ReturnValue { status };
     };
 

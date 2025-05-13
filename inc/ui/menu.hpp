@@ -81,4 +81,11 @@ struct Menu {
  */
 extern const Menu* main_menu;
 
+/**
+ * Sleep timer control
+ */
+void cancel_sleep_timer();
+void restart_sleep_timer();
+extern bool sleep_timer_running;
+
 }
