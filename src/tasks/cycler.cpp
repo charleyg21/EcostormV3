@@ -319,11 +319,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         display.line1_puts("      RINSING       ");
         display.line2_puts("                    ");
 
-        drivers::gpio::pins::SOL_VALVE.set();
+        //drivers::gpio::pins::SOL_VALVE.set();
 
         osDelay(10'000);
 
-        drivers::gpio::pins::SOL_VALVE.reset();
+        //drivers::gpio::pins::SOL_VALVE.reset();
 
         return Status::OK;
     };
