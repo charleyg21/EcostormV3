@@ -15,6 +15,7 @@
 #include "commands/cycler.hpp"
 #include "drivers/rtc.hpp"
 #include "helpers/cmsis_os.hpp"
+#include "commands/warnings.hpp"
 
 /////////////////////////
 // Thread event flags. //
@@ -113,6 +114,8 @@ FOR_ALL_CONFIG_COMMANDS(DEFINE_SET_THREAD_FLAG)
 
 namespace commands::config {
 
+
+
 Status set_time(uint8_t hours, uint8_t minutes)
 {
     const auto params = std::make_tuple(hours, minutes);
@@ -205,8 +208,7 @@ std::tuple<Status, uint8_t> get_num_rinses(void)
     return std::make_tuple(status, num_rinses);
 }
 
-Status set_num_cycles(uint32_t num_cycles)
-{
+Status set_num_cycles(uint32_t num_cycles) {
     const auto params = std::make_tuple(num_cycles);
     ReturnValue<SET_NUM_CYCLES> return_value {};
     const auto send_status = send_and_block<SET_NUM_CYCLES>(params, return_value);
@@ -260,6 +262,28 @@ std::tuple<Status, bool> get_configured(void)
 }
 
 } // namespace commands::config
+
+namespace warnings {
+    using namespace commands;
+    using namespace commands::config;
+
+    WarningLevel warning_level = WarningLevel::None;
+    Warning warning = Warning::Overflow;
+
+    void set_warning(WarningLevel new_warning_level, Warning new_warning) {
+        const auto params = std::make_tuple(new_warning_level, new_warning);
+        ReturnValue<SET_WARNING> return_value {};
+        const auto send_status = send_and_block<SET_WARNING>(params, return_value);
+    }
+
+    std::tuple<WarningLevel, Warning> get_warning(void) {
+        const auto params = std::make_tuple();
+        ReturnValue<GET_WARNING> return_value {};
+        const auto send_status = send_and_block<GET_WARNING>(params, return_value);
+        const auto [warning_level, warning] = return_value;
+        return std::make_tuple(warning_level, warning);
+    }
+} // namespace warnings
 
 /////////////////////////
 // Timer thread target //
@@ -394,6 +418,21 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         commands::send<CYCLE>(params);
     };
 
+    const auto handle_set_warning 
+        = [](Signature<SET_WARNING>::Parameters params) {
+        const auto [warning_level, warning] = params;
+
+        warnings::warning_level = warning_level;
+        warnings::warning = warning;
+
+        return Signature<SET_WARNING>::ReturnValue {};
+    };
+
+    const auto handle_get_warning 
+        = [](Signature<GET_WARNING>::Parameters params) {
+        return Signature<GET_WARNING>::ReturnValue { warnings::warning_level, warnings::warning };
+    };
+
     for (;;) {
         const uint32_t flags = _wait_flags(osFlagsWaitAny, osWaitForever);
         for (const auto& flag : _iterate_flags(flags)) {
@@ -462,6 +501,16 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_CONFIGURED: {
                 handle_queue<GET_CONFIGURED>(
                     GET_CONFIGURED_QUEUE, handle_get_configured);
+                break;
+            }
+            case ThreadFlag::SET_WARNING: {
+                handle_queue<SET_WARNING>(
+                    SET_WARNING_QUEUE, handle_set_warning);
+                break;
+            }
+            case ThreadFlag::GET_WARNING: {
+                handle_queue<GET_WARNING>(
+                    GET_WARNING_QUEUE, handle_get_warning);
                 break;
             }
             case ThreadFlag::ALARM: {

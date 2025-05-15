@@ -15,6 +15,7 @@
 
 #include "commands/base.hpp"
 #include "defines/status.hpp"
+#include "defines/warnings.hpp"
 #include "helpers/cmsis_os.hpp"
 
 #define FOR_ALL_CONFIG_COMMANDS(FUNC)                                                  \
@@ -31,7 +32,9 @@
     FUNC(SET_DISPENSE_TIME)                                                            \
     FUNC(GET_DISPENSE_TIME)                                                            \
     FUNC(SET_CONFIGURED)                                                               \
-    FUNC(GET_CONFIGURED)
+    FUNC(GET_CONFIGURED)                                                               \
+    FUNC(SET_WARNING)                                                                  \
+    FUNC(GET_WARNING)
 
 namespace commands {
 namespace config {
@@ -61,6 +64,9 @@ namespace config {
 
     Status set_configured(bool configured);
     std::tuple<Status, bool> get_configured(void);
+
+    Status set_warning(WarningLevel new_warning_level, Warning new_warning);
+    std::tuple<WarningLevel, Warning> get_warning();
 } // namespace config
 
 template <> struct Signature<config::SET_TIME> {
@@ -131,6 +137,16 @@ template <> struct Signature<config::SET_CONFIGURED> {
 template <> struct Signature<config::GET_CONFIGURED> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<bool>;
+};
+
+template <> struct Signature<config::SET_WARNING> {
+    using Parameters = std::tuple<warnings::WarningLevel, warnings::Warning>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_WARNING> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<warnings::WarningLevel, warnings::Warning>;
 };
 
 #define DECLARE_CALLBACKS(COMMAND)                                                     \

@@ -34,11 +34,14 @@
 #include <tuple>
 
 #include "defines/status.hpp"
+#include "defines/warnings.hpp"
 #include "helpers/cmsis_os.hpp"
 
 namespace commands {
 
 using Status = defines::Status;
+using Warning = warnings::Warning;
+using WarningLevel = warnings::WarningLevel;
 
 template <auto command> struct Signature;
 template <auto command> using ReturnValue = typename Signature<command>::ReturnValue;
