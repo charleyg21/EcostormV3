@@ -63,7 +63,7 @@ struct Config {
     uint8_t num_rinses;
     uint32_t num_cycles;
     uint16_t dispense_time[5];
-    uint8_t num_service_cycles;
+    uint8_t warnings;
     uint8_t unused;
 };
 
@@ -268,7 +268,6 @@ namespace warnings {
     using namespace commands::config;
 
     WarningLevel warning_level = WarningLevel::None;
-    Warning warning = Warning::Overflow;
 
     void set_warning(WarningLevel new_warning_level, Warning new_warning) {
         const auto params = std::make_tuple(new_warning_level, new_warning);
@@ -276,12 +275,38 @@ namespace warnings {
         const auto send_status = send_and_block<SET_WARNING>(params, return_value);
     }
 
-    std::tuple<WarningLevel, Warning> get_warning(void) {
+    uint8_t get_warnings(void) {
         const auto params = std::make_tuple();
-        ReturnValue<GET_WARNING> return_value {};
-        const auto send_status = send_and_block<GET_WARNING>(params, return_value);
-        const auto [warning_level, warning] = return_value;
-        return std::make_tuple(warning_level, warning);
+        ReturnValue<GET_WARNINGS> return_value {};
+        const auto send_status = send_and_block<GET_WARNINGS>(params, return_value);
+        const auto [warnings] = return_value;
+        return warnings;
+    }
+
+    WarningLevel get_warning_level(void) {
+        const auto params = std::make_tuple();
+        ReturnValue<GET_WARNING_LEVEL> return_value {};
+        const auto send_status = send_and_block<GET_WARNING_LEVEL>(params, return_value);
+        const auto [warning_level] = return_value;
+        return warning_level;
+    }
+
+    bool _is_warning(uint8_t warnings, Warning warning) {
+        return (warnings >> warning) & 1;
+    }
+
+    WarningLevel _warning_level_from_warnings(uint8_t warnings) {
+        if (_is_warning(warnings, Overflow) || _is_warning(warnings, Syringe_Homing)) {
+            return WarningLevel::Critical;
+        }
+        else if (_is_warning(warnings, Rotary_Homing) || _is_warning(warnings, High_Temp)) {
+            return WarningLevel::High;
+        }
+        else if (_is_warning(warnings, Low_Temp) || _is_warning(warnings, Low_Battery)) {
+            return WarningLevel::Normal;
+        }
+
+        return WarningLevel::None;
     }
 } // namespace warnings
 
@@ -385,16 +410,16 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
 
     const auto handle_set_num_service_cycles
         = [&config, &write_config](Signature<SET_NUM_SER_CYCLES>::Parameters params) {
-              const auto [num_service_cycles] = params;
+              /*const auto [num_service_cycles] = params;
               config.as_struct.num_service_cycles = num_service_cycles;
-              write_config(config.as_words);
+              write_config(config.as_words);*/
               return Signature<SET_NUM_SER_CYCLES>::ReturnValue {};
           };
 
     const auto handle_get_num_service_cycles
         = [&config](Signature<GET_NUM_SER_CYCLES>::Parameters params) {
-              const auto num_service_cycles = config.as_struct.num_service_cycles;
-              return Signature<GET_NUM_SER_CYCLES>::ReturnValue { num_service_cycles };
+              //const auto num_service_cycles = config.as_struct.num_service_cycles;
+              return Signature<GET_NUM_SER_CYCLES>::ReturnValue { 0 };
           };
 
     const auto handle_set_configured
@@ -419,18 +444,26 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
     };
 
     const auto handle_set_warning 
-        = [](Signature<SET_WARNING>::Parameters params) {
+            = [&config, &write_config](Signature<SET_WARNING>::Parameters params) {
         const auto [warning_level, warning] = params;
-
-        warnings::warning_level = warning_level;
-        warnings::warning = warning;
+        uint8_t new_warnings = config.as_struct.warnings;
+        new_warnings = new_warnings | (1 << warning);
+        config.as_struct.warnings = new_warnings;
+        write_config(config.as_words);
+        warnings::warning_level = warnings::_warning_level_from_warnings(new_warnings);
 
         return Signature<SET_WARNING>::ReturnValue {};
     };
 
-    const auto handle_get_warning 
-        = [](Signature<GET_WARNING>::Parameters params) {
-        return Signature<GET_WARNING>::ReturnValue { warnings::warning_level, warnings::warning };
+    const auto handle_get_warnings
+            = [&config](Signature<GET_WARNINGS>::Parameters params) {
+        uint8_t warnings = config.as_struct.warnings;
+        return Signature<GET_WARNINGS>::ReturnValue { warnings };
+    };
+
+    const auto handle_get_warning_level
+            = [](Signature<GET_WARNING_LEVEL>::Parameters params) {
+        return Signature<GET_WARNING_LEVEL>::ReturnValue { warnings::warning_level };
     };
 
     for (;;) {
@@ -508,9 +541,14 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
                     SET_WARNING_QUEUE, handle_set_warning);
                 break;
             }
-            case ThreadFlag::GET_WARNING: {
-                handle_queue<GET_WARNING>(
-                    GET_WARNING_QUEUE, handle_get_warning);
+            case ThreadFlag::GET_WARNINGS: {
+                handle_queue<GET_WARNINGS>(
+                    GET_WARNINGS_QUEUE, handle_get_warnings);
+                break;
+            }
+            case ThreadFlag::GET_WARNING_LEVEL: {
+                handle_queue<GET_WARNING_LEVEL>(
+                    GET_WARNING_LEVEL_QUEUE, handle_get_warning_level);
                 break;
             }
             case ThreadFlag::ALARM: {

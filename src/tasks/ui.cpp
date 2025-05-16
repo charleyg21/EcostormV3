@@ -38,6 +38,7 @@ namespace {
     FUNC(MOVE_DOWN)                                                                    \
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
+    FUNC(WARNING)                                                                      \
     FUNC(SELECT)                                                                       \
     FUNC(TIMEOUT)                                                                                                                              
 
@@ -659,6 +660,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto handle_warning = [&]() {
+
+        display.line1_puts("[!]   CRITICAL   [!]");
+        display.line2_puts("       FAILED       ");
+
+        /*while (true) {
+            
+        }*/
+    };
+
     {
         const auto [_, configured] = commands::config::get_configured();
         if (not configured) {
@@ -758,6 +769,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             if (!hold_awake) xTimerReset(_sleep_timer, 0);
 
+            break;
+        case ThreadFlag::WARNING:
+            handle_warning();
             break;
         case ThreadFlag::TIMEOUT:
         case ThreadFlag::UNKNOWN:

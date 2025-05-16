@@ -196,10 +196,10 @@ Menu main_menu_manual_mode = {
     manual_mode_run_single_cycle.down = &manual_mode_exit;
     manual_mode_exit.down = nullptr;
 
-Menu main_menu_alarms = {
+Menu main_menu_errors = {
 .tag = 0,
 .line1 = "       SELECT       ",
-.line2 = "       Alarms       ",
+.line2 = "       Errors       ",
 .parent = nullptr,
 .child = nullptr,
 .up = nullptr,
@@ -207,96 +207,108 @@ Menu main_menu_alarms = {
 .callback = nullptr,
 };
 
-    Menu alarms_overheat = {
+    Menu errors_overflow = {
     .tag = 0,
-    .line1 = "    Overheat     ",
-    .line2 = "                 ",
-    .parent = &main_menu_alarms,
+    .line1 = "                    ",
+    .line2 = "      Overflow      ",
+    .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
     .callback = not_implemented,
     };
-    main_menu_alarms.child = &alarms_overheat;
+    main_menu_errors.child = &errors_overflow;
 
-    Menu alarms_overflow = {
+    Menu errors_rotary = {
     .tag = 0,
-    .line1 = "    Overflow     ",
-    .line2 = "                 ",
-    .parent = &main_menu_alarms,
-    .child = nullptr,
-    .up = nullptr,
-    .down = nullptr,
-    .callback = not_implemented,
-    };
-
-    Menu alarms_syringe_homing = {
-    .tag = 0,
-    .line1 = "Syringe - homing ",
-    .line2 = "                 ",
-    .parent = &main_menu_alarms,
+    .line1 = "                    ",
+    .line2 = "   Rotary Homing    ",
+    .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
     .callback = not_implemented,
     };
 
-    Menu alarms_rotary_valve_homing = {
+    Menu errors_syringe = {
     .tag = 0,
-    .line1 = "Rotary Vlv Homing",
-    .line2 = "                 ",
-    .parent = &main_menu_alarms,
+    .line1 = "                    ",
+    .line2 = "   Syringe Homing   ",
+    .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
     .callback = not_implemented,
     };
 
-    Menu alarms_flush_valve = {
+    Menu errors_high_temp = {
     .tag = 0,
-    .line1 = "   Flush Valve   ",
-    .line2 = "                 ",
-    .parent = &main_menu_alarms,
+    .line1 = "                    ",
+    .line2 = "  High Temperature  ",
+    .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
     .callback = not_implemented,
     };
 
-    Menu alarms_exit = {
+    Menu errors_low_temp = {
+    .tag = 0,
+    .line1 = "                    ",
+    .line2 = "  Low Temperature   ",
+    .parent = &main_menu_errors,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = not_implemented,
+    };
+
+    Menu errors_battery = {
+    .tag = 0,
+    .line1 = "                    ",
+    .line2 = "    Low Battery     ",
+    .parent = &main_menu_errors,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = not_implemented,
+    };
+
+    Menu errors_exit = {
     .tag = 0,
     .line1 = "                    ",
     .line2 = "            EXIT?   ",
-    .parent = &main_menu_alarms,
+    .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
     .callback = exit_menu,
     };
 
-    alarms_overheat.up = nullptr;
-    alarms_overflow.up = &alarms_overheat;
-    alarms_syringe_homing.up = &alarms_overflow;
-    alarms_rotary_valve_homing.up = &alarms_syringe_homing;
-    alarms_flush_valve.up = &alarms_rotary_valve_homing;
-    alarms_exit.up = &alarms_flush_valve;
+    errors_overflow.up = nullptr;
+    errors_rotary.up = &errors_overflow;
+    errors_syringe.up = &errors_rotary;
+    errors_high_temp.up = &errors_syringe;
+    errors_low_temp.up = &errors_high_temp;
+    errors_battery.up = &errors_low_temp;
+    errors_exit.up = &errors_battery;
 
-    alarms_overheat.down = &alarms_overflow;
-    alarms_overflow.down = &alarms_syringe_homing;
-    alarms_syringe_homing.down = &alarms_rotary_valve_homing;
-    alarms_rotary_valve_homing.down = &alarms_flush_valve;
-    alarms_flush_valve.down = &alarms_exit;
-    alarms_exit.down = nullptr;
-
+    errors_overflow.down = &errors_rotary;
+    errors_rotary.down = &errors_syringe;
+    errors_syringe.down = &errors_high_temp;
+    errors_high_temp.down = &errors_low_temp;
+    errors_low_temp.down = &errors_battery;
+    errors_battery.down = &errors_exit;
+    errors_exit.down = nullptr;
 
 main_menu_first_time.up = nullptr;
 main_menu_settings.up = &main_menu_first_time;
 main_menu_manual_mode.up = &main_menu_settings;
-main_menu_alarms.up = &main_menu_manual_mode;
+main_menu_errors.up = &main_menu_manual_mode;
 
 main_menu_first_time.down = &main_menu_settings;
 main_menu_settings.down = &main_menu_manual_mode;
-main_menu_manual_mode.down = &main_menu_alarms;
-main_menu_alarms.down = nullptr;
+main_menu_manual_mode.down = &main_menu_errors;
+main_menu_errors.down = nullptr;
 
 const Menu* main_menu = &main_menu_first_time;

@@ -10,9 +10,9 @@ namespace warnings {
     /**
      * @brief Enumeration for warning levels
      */
-    enum class WarningLevel {
+    enum WarningLevel {
         None,
-        Low,
+        Normal,
         High,
         Critical
     };
@@ -20,7 +20,7 @@ namespace warnings {
     /**
      * @brief Enumeration for warnings
      */
-    enum class Warning {
+    enum Warning {
         Overflow,
         Rotary_Homing,
         Syringe_Homing,

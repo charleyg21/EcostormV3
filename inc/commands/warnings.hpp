@@ -13,8 +13,10 @@
 
 namespace warnings {
     extern WarningLevel warning_level;
-    extern Warning warning;
 
     void set_warning(WarningLevel new_warning_level, Warning new_warning);
-    std::tuple<WarningLevel, Warning> get_warning(void);
+    uint8_t get_warnings(void);
+    WarningLevel get_warning_level(void);
+    WarningLevel _warning_level_from_warnings(uint8_t warnings);
+    bool _is_warning(Warning warning);
 }
