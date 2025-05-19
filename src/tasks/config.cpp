@@ -11,9 +11,14 @@
 
 #include "main.h"
 
+#include "timers.h"
+
+#include "defines/gpio.hpp"
+
 #include "commands/config.hpp"
 #include "commands/cycler.hpp"
 #include "drivers/rtc.hpp"
+#include "drivers/gpio.hpp"
 #include "helpers/cmsis_os.hpp"
 #include "commands/warnings.hpp"
 
@@ -297,16 +302,32 @@ namespace warnings {
 
     WarningLevel _warning_level_from_warnings(uint8_t warnings) {
         if (_is_warning(warnings, Overflow) || _is_warning(warnings, Syringe_Homing)) {
-            return WarningLevel::Critical;
+            return Critical;
         }
         else if (_is_warning(warnings, Rotary_Homing) || _is_warning(warnings, High_Temp)) {
-            return WarningLevel::High;
+            return High;
         }
         else if (_is_warning(warnings, Low_Temp) || _is_warning(warnings, Low_Battery)) {
-            return WarningLevel::Normal;
+            return Normal;
         }
 
-        return WarningLevel::None;
+        return None;
+    }
+
+    void _error_timer_callback(TimerHandle_t timer) {
+        bool overflow = drivers::gpio::pins::LEAK_DETECT.read() == GPIO_PIN_SET;
+
+        if (overflow) {
+            set_warning(Critical, Overflow);
+        }
+
+        WarningLevel current_level = get_warning_level();
+        
+        switch (current_level) {
+            case Critical:
+                ui_warning(Critical);
+                break;
+        }
     }
 } // namespace warnings
 
@@ -333,8 +354,14 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         }
     };
 
-    hrtc->AlarmAEventCallback
-        = [](RTC_HandleTypeDef* hrtc) { THREAD.set_flag(ThreadFlag::ALARM); };
+    hrtc->AlarmAEventCallback = [](RTC_HandleTypeDef* hrtc) {
+        using namespace warnings;
+
+        WarningLevel level = get_warning_level();
+        if (level == WarningLevel::Critical) return;
+
+        THREAD.set_flag(ThreadFlag::ALARM); 
+    };
 
     using namespace commands;
     using namespace commands::config;
@@ -465,6 +492,10 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             = [](Signature<GET_WARNING_LEVEL>::Parameters params) {
         return Signature<GET_WARNING_LEVEL>::ReturnValue { warnings::warning_level };
     };
+
+    #define ERROR_TIME 1000
+    TimerHandle_t _error_timer = xTimerCreate("error_timer", ERROR_TIME, pdTRUE, (void*) 0, warnings::_error_timer_callback);
+    xTimerStart(_error_timer, 0);
 
     for (;;) {
         const uint32_t flags = _wait_flags(osFlagsWaitAny, osWaitForever);

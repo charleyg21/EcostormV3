@@ -14,6 +14,7 @@
 
 #include "commands/config.hpp"
 #include "commands/cycler.hpp"
+#include "commands/warnings.hpp"
 
 #include "defines/gpio.hpp"
 
@@ -38,7 +39,7 @@ namespace {
     FUNC(MOVE_DOWN)                                                                    \
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
-    FUNC(WARNING)                                                                      \
+    FUNC(CRITICAL_WARNING)                                                             \
     FUNC(SELECT)                                                                       \
     FUNC(TIMEOUT)                                                                                                                              
 
@@ -142,6 +143,16 @@ namespace ui {
         hold_awake = false;
     }
 }
+
+namespace warnings {
+    void ui_warning(WarningLevel level) {
+        switch (level) {
+            case WarningLevel::Critical:
+                THREAD.set_flag(::ThreadFlag::CRITICAL_WARNING);
+                break;
+        }
+    }
+} // namespace warnings 
 
 ////////////////////////////
 // GPIO button callbacks. //
@@ -660,14 +671,37 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
-    const auto handle_warning = [&]() {
+    const auto handle_critical_warning = [&]() {
+        using namespace warnings;
 
-        display.line1_puts("[!]   CRITICAL   [!]");
-        display.line2_puts("       FAILED       ");
+        uint8_t warnings = get_warnings();
+        bool overflow = _is_warning(warnings, Warning::Overflow);
+        bool syringe_homing = _is_warning(warnings, Warning::Syringe_Homing);
 
-        /*while (true) {
-            
-        }*/
+        display.line1_puts("!!    CRITICAL    !!");
+
+        while (true) {
+            if (overflow && syringe_homing) {
+                display.line2_puts("      2 errors      ");
+                osDelay(1'000);
+                display.line2_puts("      Overflow      ");
+                osDelay(1'000);
+                display.line2_puts("   Rotary Homing    ");
+                osDelay(1'000);
+            }
+            else if (overflow) {
+                display.line2_puts("      1 error       ");
+                osDelay(1'000);
+                display.line2_puts("      Overflow      ");
+                osDelay(1'000);
+            }
+            else {
+                display.line2_puts("      1 error       ");
+                osDelay(1'000);
+                display.line2_puts("   Rotary Homing    ");
+                osDelay(1'000);
+            }
+        }
     };
 
     {
@@ -711,7 +745,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     // clang-format on
     const Menu* menu = main_menu;
 
-    // TODO: fix sleep mid-cycle
     _sleep_timer = xTimerCreate("sleep_timer", SLEEP_TIME, pdFALSE, (void*) &display, _sleeping_timer_callback);
     xTimerStart(_sleep_timer, 0);
 
@@ -737,6 +770,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         const auto flag = *iterable.begin();
         
         switch (flag) {
+        case ThreadFlag::CRITICAL_WARNING:
+            handle_critical_warning();
+            break;
         case ThreadFlag::MOVE_UP:
             if (awake && !hold_awake) {
                 menu = menu->move_up();
@@ -769,9 +805,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             if (!hold_awake) xTimerReset(_sleep_timer, 0);
 
-            break;
-        case ThreadFlag::WARNING:
-            handle_warning();
             break;
         case ThreadFlag::TIMEOUT:
         case ThreadFlag::UNKNOWN:
