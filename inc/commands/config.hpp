@@ -35,7 +35,8 @@
     FUNC(GET_CONFIGURED)                                                               \
     FUNC(SET_WARNING)                                                                  \
     FUNC(GET_WARNINGS)                                                                 \
-    FUNC(GET_WARNING_LEVEL)
+    FUNC(GET_WARNING_LEVEL)                                                            \
+    FUNC(RESET_WARNINGS)                                                                 
 
 namespace commands {
 namespace config {
@@ -150,6 +151,11 @@ template <> struct Signature<config::GET_WARNINGS> {
 template <> struct Signature<config::GET_WARNING_LEVEL> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<warnings::WarningLevel>;
+};
+
+template <> struct Signature<config::RESET_WARNINGS> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<>;
 };
 
 #define DECLARE_CALLBACKS(COMMAND)                                                     \

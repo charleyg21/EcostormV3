@@ -152,6 +152,10 @@ namespace warnings {
                 break;
         }
     }
+
+    void _test_callback(TimerHandle_t timer) {
+        set_warning(WarningLevel::Critical, Warning::Overflow);
+    }
 } // namespace warnings 
 
 ////////////////////////////
@@ -238,6 +242,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 #else
     commands::cycler::rehome();
 #endif
+
+    //TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
+    //xTimerStart(_test_timer, 0);
 
     ///////////////////
     // Menu commands //
@@ -731,7 +738,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             commands::config::set_dispense_time(0, 60);
 
             // 90-day service cycle
-            commands::config::set_num_service_cycles(90);
+            //commands::config::set_num_service_cycles(90);
+
+            // Reset warnings
+            warnings::reset_warnings();
 
             // Set system time
             wait_for_select("  EDIT SYSTEM TIME  ");
@@ -786,6 +796,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         
         switch (flag) {
         case ThreadFlag::CRITICAL_WARNING:
+            ui::start_holding_awake();
             handle_critical_warning();
             break;
         case ThreadFlag::MOVE_UP:

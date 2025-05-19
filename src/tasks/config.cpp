@@ -296,6 +296,12 @@ namespace warnings {
         return warning_level;
     }
 
+    void reset_warnings(void) {
+        const auto params = std::make_tuple();
+        ReturnValue<RESET_WARNINGS> return_value {};
+        const auto send_status = send_and_block<RESET_WARNINGS>(params, return_value);
+    }
+
     bool _is_warning(uint8_t warnings, Warning warning) {
         return (warnings >> warning) & 1;
     }
@@ -315,7 +321,7 @@ namespace warnings {
     }
 
     void _error_timer_callback(TimerHandle_t timer) {
-        bool overflow = drivers::gpio::pins::LEAK_DETECT.read() == GPIO_PIN_SET;
+        bool overflow = drivers::gpio::pins::LEAK_DETECT.read() == GPIO_PIN_RESET;
 
         if (overflow) {
             set_warning(Critical, Overflow);
@@ -493,6 +499,15 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         return Signature<GET_WARNING_LEVEL>::ReturnValue { warnings::warning_level };
     };
 
+    const auto handle_reset_warnings
+            = [&config, &write_config](Signature<RESET_WARNINGS>::Parameters params) {
+        config.as_struct.warnings = 0;
+        write_config(config.as_words);
+        warnings::warning_level = WarningLevel::None;
+
+        return Signature<RESET_WARNINGS>::ReturnValue {}; 
+    };
+
     #define ERROR_TIME 1000
     TimerHandle_t _error_timer = xTimerCreate("error_timer", ERROR_TIME, pdTRUE, (void*) 0, warnings::_error_timer_callback);
     xTimerStart(_error_timer, 0);
@@ -580,6 +595,11 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_WARNING_LEVEL: {
                 handle_queue<GET_WARNING_LEVEL>(
                     GET_WARNING_LEVEL_QUEUE, handle_get_warning_level);
+                break;
+            }
+            case ThreadFlag::RESET_WARNINGS: {
+                handle_queue<RESET_WARNINGS>(
+                    RESET_WARNINGS_QUEUE, handle_reset_warnings);
                 break;
             }
             case ThreadFlag::ALARM: {

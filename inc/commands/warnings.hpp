@@ -19,6 +19,7 @@ namespace warnings {
     WarningLevel get_warning_level(void);
     WarningLevel _warning_level_from_warnings(uint8_t warnings);
     bool _is_warning(uint8_t warnings, Warning warning);
+    void reset_warnings(void);
 
     void ui_warning(WarningLevel level);
 }

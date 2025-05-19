@@ -182,6 +182,20 @@ Status rot_syringe_test(void)
     return defines::status::map_from(command_status);
 }
 
+Status error_state(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<ERROR_STATE> return_value {};
+
+    const auto send_status = send_and_block<ERROR_STATE>(params, return_value);
+    if (not defines::status::is_ok(send_status)) {
+        return defines::status::map_from(send_status);
+    }
+
+    const auto [command_status] = return_value;
+    return defines::status::map_from(command_status);
+}
+
 } // namespace commands::cycler
 
 /////////////////////////
@@ -319,11 +333,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         display.line1_puts("      RINSING       ");
         display.line2_puts("                    ");
 
-        //drivers::gpio::pins::SOL_VALVE.set();
+        drivers::gpio::pins::SOL_VALVE.set();
 
         osDelay(10'000);
 
-        //drivers::gpio::pins::SOL_VALVE.reset();
+        drivers::gpio::pins::SOL_VALVE.reset();
 
         return Status::OK;
     };
@@ -676,6 +690,15 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return Status::OK;
     };
 
+    const auto error_state = [&]() {
+        using namespace commands;
+
+        drivers::gpio::pins::SOL_VALVE.reset();
+        valve::move_to(valve::Position::HOME);
+        
+        return Status::OK;
+    };
+
     //////////////
     // Handlers //
     //////////////
@@ -725,6 +748,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return Signature<MANUAL_RINSE>::ReturnValue { status };
     };
 
+    const auto handle_error_state = [&](Signature<ERROR_STATE>::Parameters params) {
+        const auto status = error_state();
+        return Signature<ERROR_STATE>::ReturnValue { status };
+    };
+
     while (true) {
         const uint32_t flags = _wait_flags(osFlagsWaitAny, osWaitForever);
         disable_gpio_interrupts();
@@ -753,6 +781,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             }
             case ThreadFlag::ROT_SYRINGE_TEST: {
                 handle_queue<MANUAL_RINSE>(ROT_SYRINGE_TEST_QUEUE, handle_rot_syringe_test);
+                break;
+            }
+            case ThreadFlag::ERROR_STATE: {
+                handle_queue<ERROR_STATE>(ERROR_STATE_QUEUE, handle_error_state);
                 break;
             }
             case ThreadFlag::UNKNOWN: {
