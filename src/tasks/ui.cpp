@@ -671,6 +671,18 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto warning_flash = [&]() {
+        LCD_BL.set();
+        osDelay(125);
+        LCD_BL.reset();
+        osDelay(125);
+        LCD_BL.set();
+        osDelay(125);
+        LCD_BL.reset();
+        osDelay(125);
+        LCD_BL.set();
+    };
+
     const auto handle_critical_warning = [&]() {
         using namespace warnings;
 
@@ -683,7 +695,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         while (true) {
             if (overflow && syringe_homing) {
                 display.line2_puts("      2 errors      ");
-                osDelay(1'000);
+                warning_flash();
+                osDelay(500);
                 display.line2_puts("      Overflow      ");
                 osDelay(1'000);
                 display.line2_puts("   Rotary Homing    ");
@@ -691,13 +704,15 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             }
             else if (overflow) {
                 display.line2_puts("      1 error       ");
-                osDelay(1'000);
+                warning_flash();
+                osDelay(500);
                 display.line2_puts("      Overflow      ");
                 osDelay(1'000);
             }
             else {
                 display.line2_puts("      1 error       ");
-                osDelay(1'000);
+                warning_flash();
+                osDelay(500);
                 display.line2_puts("   Rotary Homing    ");
                 osDelay(1'000);
             }
