@@ -302,6 +302,12 @@ namespace warnings {
         const auto send_status = send_and_block<RESET_WARNINGS>(params, return_value);
     }
 
+    void reset_warning(Warning warning) {
+        const auto params = std::make_tuple(warning);
+        ReturnValue<RESET_WARNING> return_value {};
+        const auto send_status = send_and_block<RESET_WARNING>(params, return_value);
+    }
+
     bool _is_warning(uint8_t warnings, Warning warning) {
         return (warnings >> warning) & 1;
     }
@@ -509,6 +515,19 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         return Signature<RESET_WARNINGS>::ReturnValue {}; 
     };
 
+    const auto handle_reset_warning 
+            = [&config, &write_config](Signature<RESET_WARNING>::Parameters params) {
+        const auto [warning] = params;
+        uint8_t new_warnings = config.as_struct.warnings;
+        new_warnings = new_warnings ^ (1 << warning);
+        config.as_struct.warnings = new_warnings;
+        write_config(config.as_words);
+        WarningLevel new_warning_level = warnings::_warning_level_from_warnings(new_warnings);
+        if (new_warning_level < warnings::warning_level) warnings::warning_level = new_warning_level;
+
+        return Signature<RESET_WARNING>::ReturnValue {};
+    };
+
     #define ERROR_TIME 1000
     TimerHandle_t _error_timer = xTimerCreate("error_timer", ERROR_TIME, pdTRUE, (void*) 0, warnings::_error_timer_callback);
     xTimerStart(_error_timer, 0);
@@ -601,6 +620,11 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::RESET_WARNINGS: {
                 handle_queue<RESET_WARNINGS>(
                     RESET_WARNINGS_QUEUE, handle_reset_warnings);
+                break;
+            }
+            case ThreadFlag::RESET_WARNING: {
+                handle_queue<RESET_WARNING>(
+                    RESET_WARNING_QUEUE, handle_reset_warning);
                 break;
             }
             case ThreadFlag::ALARM: {

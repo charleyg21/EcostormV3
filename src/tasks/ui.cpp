@@ -456,7 +456,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
               }
 
               return nullptr;
-          };
+    };
 
     const auto edit_dispense_time = [this, &display, &display_mutex](const Menu* menu) {
         int hours = 0;
@@ -765,7 +765,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     }
 
     // clang-format off
-     #include "ui/menu_items.inc"
+    #include "ui/menu_items.inc"
 
     // clang-format on
     const Menu* menu = main_menu;

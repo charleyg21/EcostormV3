@@ -10,6 +10,8 @@
 
 #include "main.h"
 
+#include "timers.h"
+
 #include "commands/syringe.hpp"
 #include "defines/status.hpp"
 #include "drivers/gpio.hpp"
@@ -149,6 +151,11 @@ Status fill(void)
 }
 
 } // namespace commands::syringe
+
+void _rehome_fail_callback(TimerHandle_t timer) {
+    bool* failed = static_cast<bool*>(pvTimerGetTimerID(timer));
+    *failed = true;
+}
 
 ///////////////////
 // Thread Target //
@@ -372,11 +379,21 @@ void Thread::target(
         = [](uint32_t ml) { return static_cast<uint32_t>(steps_per_ml * ml); };
 
     const auto rehome = [&](void) {
+        bool failed = false;
+        const TickType_t FAIL_TIME = 3 * 60 * 1000;
+        TimerHandle_t _rehome_fail_timer = xTimerCreate("syringe_rehome_fail_timer", FAIL_TIME, pdFALSE, (void*) &failed, _rehome_fail_callback);
+        xTimerStart(_rehome_fail_timer, 0);
+
         enable();
         if (not home_is_activated()) {
             set_direction_push();
             while (not home_is_activated()) {
                 step_stepper();
+                if (failed) {
+                    xTimerStop(_rehome_fail_timer, 0);
+                    disable();
+                    return Status::ERROR;
+                }
             }
             step_stepper();
         }
@@ -384,12 +401,18 @@ void Thread::target(
         set_direction_pull();
         while (home_is_activated()) {
             step_stepper();
+            if (failed) {
+                xTimerStop(_rehome_fail_timer, 0);
+                disable();
+                return Status::ERROR;
+            }
         }
 
         step_count = 0;
         disable();
 
-        return Status::ERROR;
+        xTimerStop(_rehome_fail_timer, 0);
+        return Status::OK;
     };
 
     const auto push = [&](uint32_t ml) {
@@ -431,9 +454,9 @@ void Thread::target(
     using namespace commands;
     using namespace commands::syringe;
 
-    const auto handle_rehome = [&](std::tuple<> params) {
+    const auto handle_rehome = [&](Signature<REHOME>::Parameters params) {
         const auto status = rehome();
-        return std::make_tuple(status);
+        return Signature<REHOME>::ReturnValue { status };
     };
 
     /**
