@@ -389,7 +389,7 @@ void Thread::target(
         step_count = 0;
         disable();
 
-        return Status::OK;
+        return Status::ERROR;
     };
 
     const auto push = [&](uint32_t ml) {

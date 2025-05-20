@@ -706,7 +706,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 osDelay(500);
                 display.line2_puts("      Overflow      ");
                 osDelay(1'000);
-                display.line2_puts("   Rotary Homing    ");
+                display.line2_puts("   Syringe Homing   ");
                 osDelay(1'000);
             }
             else if (overflow) {
@@ -720,7 +720,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 display.line2_puts("      1 error       ");
                 warning_flash();
                 osDelay(500);
-                display.line2_puts("   Rotary Homing    ");
+                display.line2_puts("   Syringe Homing   ");
                 osDelay(1'000);
             }
         }

@@ -17,6 +17,7 @@
 #include "commands/syringe.hpp"
 #include "commands/thermocouple.hpp"
 #include "commands/valve.hpp"
+#include "commands/warnings.hpp"
 
 #include "ui/menu.hpp"
 
@@ -217,6 +218,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     display.init();
     display_mutex.release();
 
+    using namespace warnings;
+
     /////////////
     // Helpers //
     /////////////
@@ -266,6 +269,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             status = syringe::rehome();
             if (not defines::status::is_ok(status)) {
+                set_warning(WarningLevel::Critical, Warning::Syringe_Homing);
                 return defines::status::map_from(status);
             }
 
@@ -319,6 +323,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             status = syringe::rehome();
             if (not defines::status::is_ok(status)) {
+                set_warning(WarningLevel::Critical, Warning::Syringe_Homing);
                 return defines::status::map_from(status);
             }
         }
@@ -383,6 +388,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             status = syringe::rehome();
             if (not defines::status::is_ok(status)) {
+                set_warning(WarningLevel::Critical, Warning::Syringe_Homing);
                 return defines::status::map_from(status);
             }
 
@@ -447,6 +453,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             status = syringe::rehome();
             if (not defines::status::is_ok(status)) {
+                set_warning(WarningLevel::Critical, Warning::Syringe_Homing);
                 return defines::status::map_from(status);
             }
 
@@ -633,6 +640,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             status = syringe::rehome();
             if (not defines::status::is_ok(status)) {
+                set_warning(WarningLevel::Critical, Warning::Syringe_Homing);
                 return defines::status::map_from(status);
             }
 

@@ -331,6 +331,7 @@ namespace warnings {
         
         switch (current_level) {
             case Critical:
+                commands::cycler::error_state();
                 ui_warning(Critical);
                 break;
         }
