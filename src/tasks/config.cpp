@@ -371,7 +371,10 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         using namespace warnings;
 
         WarningLevel level = get_warning_level();
-        if (level == WarningLevel::Critical) return;
+        uint8_t warnings = get_warnings();
+        WarningLevel logged_level = _warning_level_from_warnings(warnings);
+        if (level == WarningLevel::Critical 
+                || logged_level == WarningLevel::Critical) return;
 
         THREAD.set_flag(ThreadFlag::ALARM); 
     };
@@ -519,7 +522,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             = [&config, &write_config](Signature<RESET_WARNING>::Parameters params) {
         const auto [warning] = params;
         uint8_t new_warnings = config.as_struct.warnings;
-        new_warnings = new_warnings ^ (1 << warning);
+        new_warnings = new_warnings & ~(1 << warning);
         config.as_struct.warnings = new_warnings;
         write_config(config.as_words);
         WarningLevel new_warning_level = warnings::_warning_level_from_warnings(new_warnings);

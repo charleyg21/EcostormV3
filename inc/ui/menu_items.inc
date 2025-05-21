@@ -206,7 +206,6 @@ Menu main_menu_errors = {
 .down = nullptr,
 .callback = nullptr,
 };
-
     Menu errors_overflow = {
     .tag = 0,
     .line1 = "                    ",
@@ -215,63 +214,63 @@ Menu main_menu_errors = {
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented,
+    .callback = reset_warning,
     };
     main_menu_errors.child = &errors_overflow;
 
     Menu errors_rotary = {
-    .tag = 0,
+    .tag = 1,
     .line1 = "                    ",
     .line2 = "   Rotary Homing    ",
     .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented,
+    .callback = reset_warning,
     };
 
     Menu errors_syringe = {
-    .tag = 0,
+    .tag = 2,
     .line1 = "                    ",
     .line2 = "   Syringe Homing   ",
     .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented,
+    .callback = reset_warning,
     };
 
     Menu errors_high_temp = {
-    .tag = 0,
+    .tag = 3,
     .line1 = "                    ",
     .line2 = "  High Temperature  ",
     .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented,
+    .callback = reset_warning,
     };
 
     Menu errors_low_temp = {
-    .tag = 0,
+    .tag = 4,
     .line1 = "                    ",
     .line2 = "  Low Temperature   ",
     .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented,
+    .callback = reset_warning,
     };
 
     Menu errors_battery = {
-    .tag = 0,
+    .tag = 5,
     .line1 = "                    ",
     .line2 = "    Low Battery     ",
     .parent = &main_menu_errors,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = not_implemented,
+    .callback = reset_warning,
     };
 
     Menu errors_exit = {

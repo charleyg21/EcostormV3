@@ -678,6 +678,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto reset_warning = [](const Menu* menu) {
+        using namespace warnings;
+        
+        warnings::reset_warning((Warning) (menu->tag));
+
+        return nullptr;
+    };
+
     const auto warning_flash = [&]() {
         LCD_BL.set();
         osDelay(125);
@@ -784,6 +792,18 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         display.clear();
         display.line1_puts(menu->line1);
         display.line2_puts(menu->line2);
+
+        if (menu->parent == &main_menu_errors && menu != &errors_exit) {
+            using namespace warnings;
+
+            uint8_t warnings = get_warnings();
+            Warning warning = (Warning) (menu->tag);
+
+            if (_is_warning(warnings, warning)) {
+                display.line1_puts("    CLEAR ERROR     ");
+            }
+        }
+
         display_mutex.release();
 
         const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);

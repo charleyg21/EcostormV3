@@ -268,7 +268,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             }
 
             status = syringe::rehome();
-            display.line1_printf("is error? %d %d", status == Status::ERROR, status == Status::OK);
             if (not defines::status::is_ok(status)) {
                 set_warning(WarningLevel::Critical, Warning::Syringe_Homing);
                 return defines::status::map_from(status);
