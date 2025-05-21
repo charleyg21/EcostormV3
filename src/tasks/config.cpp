@@ -274,6 +274,9 @@ namespace warnings {
 
     WarningLevel warning_level = WarningLevel::None;
 
+    #define LEAK_TIME 5
+    uint8_t leaked = 0;
+
     void set_warning(WarningLevel new_warning_level, Warning new_warning) {
         const auto params = std::make_tuple(new_warning_level, new_warning);
         ReturnValue<SET_WARNING> return_value {};
@@ -330,7 +333,12 @@ namespace warnings {
         bool overflow = drivers::gpio::pins::LEAK_DETECT.read() == GPIO_PIN_RESET;
 
         if (overflow) {
-            set_warning(Critical, Overflow);
+            if (leaked++ >= LEAK_TIME) {
+                set_warning(Critical, Overflow);
+            }
+        }
+        else {
+            leaked = 0;
         }
 
         WarningLevel current_level = get_warning_level();
@@ -493,7 +501,8 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         new_warnings = new_warnings | (1 << warning);
         config.as_struct.warnings = new_warnings;
         write_config(config.as_words);
-        warnings::warning_level = warnings::_warning_level_from_warnings(new_warnings);
+        WarningLevel new_warning_level = warnings::_warning_level_from_warnings(1 << warning);
+        if (new_warning_level > warnings::warning_level) warnings::warning_level = new_warning_level;
 
         return Signature<SET_WARNING>::ReturnValue {};
     };

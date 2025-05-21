@@ -173,6 +173,17 @@ Menu main_menu_manual_mode = {
     .callback = cycle,
     };
 
+    Menu manual_mode_run_non_stop = {
+    .tag = 0,
+    .line1 = "                 ",
+    .line2 = "  Run non-stop   ",
+    .parent = &main_menu_manual_mode,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = cycle_continuously,
+    };
+
     Menu manual_mode_exit = {
     .tag = 0,
     .line1 = "                    ",
@@ -188,12 +199,14 @@ Menu main_menu_manual_mode = {
     manual_mode_flush.up = &manual_mode_rotary_valve_and_syringe;
     manual_mode_rehome.up = &manual_mode_flush;
     manual_mode_run_single_cycle.up = &manual_mode_rehome;
-    manual_mode_exit.up = &manual_mode_run_single_cycle;
+    manual_mode_run_non_stop.up = &manual_mode_run_single_cycle;
+    manual_mode_exit.up = &manual_mode_run_non_stop;
 
     manual_mode_rotary_valve_and_syringe.down = &manual_mode_flush;
     manual_mode_flush.down = &manual_mode_rehome;
     manual_mode_rehome.down = &manual_mode_run_single_cycle;
-    manual_mode_run_single_cycle.down = &manual_mode_exit;
+    manual_mode_run_single_cycle.down = &manual_mode_run_non_stop;
+    manual_mode_run_non_stop.down = &manual_mode_exit;
     manual_mode_exit.down = nullptr;
 
 Menu main_menu_errors = {

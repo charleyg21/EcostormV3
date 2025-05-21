@@ -128,6 +128,11 @@ Status move_to(Position position)
 
 } // namespace commands::valve
 
+void _valve_rehome_fail_callback(TimerHandle_t timer) {
+    bool* failed = static_cast<bool*>(pvTimerGetTimerID(timer));
+    *failed = true;
+}
+
 ///////////////////
 // Thread Target //
 ///////////////////
@@ -249,7 +254,9 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
 
 
 
-    auto move_forward_until_rising_switch_edge = [&](void) {
+    auto move_forward_until_rising_switch_edge = [&](TimerHandle_t timer, bool* failed) {
+        if (*failed) return (uint32_t) 0;
+
         const auto start = osKernelGetTickCount();
         move_forward();
         // Changed to analog interface - JDL (11/1/2023)
@@ -260,7 +267,7 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
         // Spin until we get flat area (low DVDT on neg side)
         bool at_location { false };
         float previous_value = get_adc_average();
-        while (at_location == false)
+        while (at_location == false && !(*failed))
         {
             osDelay(1);
             float currentPos = get_adc_average();
@@ -271,6 +278,7 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
             // Reset to new position, delay
             previous_value = currentPos;
         }
+        if (timer != NULL) xTimerReset(timer, 0);
         stop();
         return osKernelGetTickCount() - start;
     };
@@ -375,18 +383,28 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
     auto rehome = [&](Position& position) {
         // Find Min/Max voltage values
         find_halleffect_min_max();
+
+        const uint32_t FAIL_TIME = 30 * 60 * 1000;
+        bool failed = false;
+
+        TimerHandle_t _fail_timer = xTimerCreate("valve_rehome_fail_timer", FAIL_TIME, pdFALSE, (void*) &failed, _valve_rehome_fail_callback);
+        xTimerStart(_fail_timer, 0);
         
         // Go to first edge
-        move_forward_until_rising_switch_edge();
+        move_forward_until_rising_switch_edge(_fail_timer, &failed);
         
         // Get times between edges (use to find home position, and valve orientation)
         const std::array times = {
-            move_forward_until_rising_switch_edge(),
-            move_forward_until_rising_switch_edge(),
-            move_forward_until_rising_switch_edge(),
-            move_forward_until_rising_switch_edge(),
-            move_forward_until_rising_switch_edge(),
+            move_forward_until_rising_switch_edge(_fail_timer, &failed),
+            move_forward_until_rising_switch_edge(_fail_timer, &failed),
+            move_forward_until_rising_switch_edge(_fail_timer, &failed),
+            move_forward_until_rising_switch_edge(_fail_timer, &failed),
+            move_forward_until_rising_switch_edge(_fail_timer, &failed),
         };
+
+        xTimerStop(_fail_timer, 0);
+
+        if (failed) return Status::ERROR;
 
         const uint32_t sum = std::accumulate(times.cbegin(), times.cend(), 0);
         const uint32_t average = sum / times.size();
@@ -465,12 +483,14 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
         }
 */
 
+        bool failed = false;
+
         const auto distance = min_distance_between(from, to);
         auto steps = std::abs(distance);
 
         if (distance < 0) steps = 5 - steps;
         for (auto index = decltype(steps) { 0 }; index < steps; index++) {
-            move_forward_until_rising_switch_edge();
+            move_forward_until_rising_switch_edge(NULL, &failed);
         }
 
     };

@@ -246,6 +246,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             auto status = valve::rehome();
             osDelay(1'000);
             if (not defines::status::is_ok(status)) {
+                set_warning(WarningLevel::High, Warning::Rotary_Homing);
                 return defines::status::map_from(status);
             }
 
