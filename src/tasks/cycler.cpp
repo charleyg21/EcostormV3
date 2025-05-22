@@ -517,9 +517,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             if (defines::status::is_ok(status)) {
                 display.line1_puts("  ROTARY REHOMING   ");
                 display.line2_puts("     COMPLETED      ");
+                osDelay(3'000);
             } else {
                 display.line1_puts("  ROTARY REHOMING   ");
                 display.line2_puts("       FAILED       ");
+                osDelay(3'000);
                 return Status::ERROR;
             }
         }
