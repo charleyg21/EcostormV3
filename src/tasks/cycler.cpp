@@ -506,6 +506,24 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
+        uint8_t logged_warnings = get_warnings();
+        if (_is_warning(logged_warnings, Warning::Rotary_Homing)) {
+            display.line1_puts("  ROTARY REHOMING   ");
+            display.line2_puts("        ...         ");
+
+            auto status = valve::rehome();
+            osDelay(1'000);
+
+            if (defines::status::is_ok(status)) {
+                display.line1_puts("  ROTARY REHOMING   ");
+                display.line2_puts("     COMPLETED      ");
+            } else {
+                display.line1_puts("  ROTARY REHOMING   ");
+                display.line2_puts("       FAILED       ");
+                return Status::ERROR;
+            }
+        }
+
         const auto pull_status = [&display]() {
             display.line1_puts("       DOSING       ");
             display.line2_puts("       WATER        ");
