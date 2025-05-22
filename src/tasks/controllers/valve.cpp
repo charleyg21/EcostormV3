@@ -384,7 +384,7 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
         // Find Min/Max voltage values
         find_halleffect_min_max();
 
-        const uint32_t FAIL_TIME = 30 * 60 * 1000;
+        const uint32_t FAIL_TIME = 5 * 60 * 1000;
         bool failed = false;
 
         TimerHandle_t _fail_timer = xTimerCreate("valve_rehome_fail_timer", FAIL_TIME, pdFALSE, (void*) &failed, _valve_rehome_fail_callback);

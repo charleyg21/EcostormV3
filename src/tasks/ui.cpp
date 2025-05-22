@@ -40,6 +40,7 @@ namespace {
     FUNC(MOVE_UP_HOLDING)                                                              \
     FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(CRITICAL_WARNING)                                                             \
+    FUNC(HIGH_WARNING)                                                                 \
     FUNC(SELECT)                                                                       \
     FUNC(TIMEOUT)                                                                                                                              
 
@@ -149,6 +150,9 @@ namespace warnings {
         switch (level) {
             case WarningLevel::Critical:
                 THREAD.set_flag(::ThreadFlag::CRITICAL_WARNING);
+                break;
+            case WarningLevel::High:
+                THREAD.set_flag(::ThreadFlag::HIGH_WARNING);
                 break;
         }
     }
@@ -708,9 +712,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
     const auto reset_warning = [](const Menu* menu) {
         using namespace warnings;
-        
-        warnings::reset_warning((Warning) (menu->tag));
 
+        Warning warning = (Warning) (menu->tag);
+        if (warning == Warning::Rotary_Homing) return nullptr;
+        warnings::reset_warning(warning);
         return nullptr;
     };
 
@@ -757,6 +762,42 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 warning_flash();
                 osDelay(500);
                 display.line2_puts("   Syringe Homing   ");
+                osDelay(1'000);
+            }
+        }
+    };
+
+    const auto handle_high_warning = [&]() {
+        using namespace warnings;
+
+        uint8_t warnings = get_warnings();
+        bool high_temp = _is_warning(warnings, Warning::High_Temp);
+        bool rotary_homing = _is_warning(warnings, Warning::Rotary_Homing);
+
+        display.line1_puts("!      ERROR       !");
+
+        for (int i = 0; i < 3; i++) {
+            if (high_temp && rotary_homing) {
+                display.line2_puts("      2 errors      ");
+                warning_flash();
+                osDelay(500);
+                display.line2_puts("  High Temperature  ");
+                osDelay(1'000);
+                display.line2_puts("   Rotary Homing    ");
+                osDelay(1'000);
+            }
+            else if (high_temp) {
+                display.line2_puts("      1 error       ");
+                warning_flash();
+                osDelay(500);
+                display.line2_puts("  High Temperature  ");
+                osDelay(1'000);
+            }
+            else {
+                display.line2_puts("      1 error       ");
+                warning_flash();
+                osDelay(500);
+                display.line2_puts("   Rotary Homing    ");
                 osDelay(1'000);
             }
         }
@@ -828,7 +869,12 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             Warning warning = (Warning) (menu->tag);
 
             if (_is_warning(warnings, warning)) {
-                display.line1_puts("    CLEAR ERROR     ");
+                if (warning == Warning::Rotary_Homing) {
+                    display.line1_puts(" CLEARING ON REHOME ");
+                }
+                else {
+                    display.line1_puts("     CLEAR NOW      ");
+                }
             }
         }
 
@@ -847,6 +893,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             ui::start_holding_awake();
             handle_critical_warning();
             break;
+        case ThreadFlag::HIGH_WARNING:
+            ui::start_holding_awake();
+            handle_high_warning();
+            ui::end_holding_awake();
         case ThreadFlag::MOVE_UP:
             if (awake && !hold_awake) {
                 menu = menu->move_up();

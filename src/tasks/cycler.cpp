@@ -247,6 +247,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             osDelay(1'000);
             if (not defines::status::is_ok(status)) {
                 set_warning(WarningLevel::High, Warning::Rotary_Homing);
+                ui_warning(WarningLevel::High);
                 return defines::status::map_from(status);
             }
 
@@ -284,6 +285,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         if (defines::status::is_ok(rehome_status)) {
             display.line1_puts("      REHOMING      ");
             display.line2_puts("      COMPLETE      ");
+            reset_warning(Warning::Rotary_Homing);
         } else {
             display.line1_puts("      REHOMING      ");
             display.line2_puts("       FAILED       ");
@@ -508,20 +510,37 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         uint8_t logged_warnings = get_warnings();
         if (_is_warning(logged_warnings, Warning::Rotary_Homing)) {
-            display.line1_puts("  ROTARY REHOMING   ");
-            display.line2_puts("        ...         ");
+            using namespace warnings;
 
-            auto status = valve::rehome();
-            osDelay(1'000);
+            const auto rotary_rehome_status = [&display]() {
+                display.line1_puts("  ROTARY REHOMING   ");
+                display.line2_puts("        ...         ");
 
-            if (defines::status::is_ok(status)) {
+                auto status = valve::rehome();
+                if (not defines::status::is_ok(status)) {
+                    set_warning(WarningLevel::High, Warning::Rotary_Homing);
+                    return defines::status::map_from(status);
+                }
+
+                status = valve::move_to(valve::Position::HOME);
+                if (not defines::status::is_ok(status)) {
+                    return defines::status::map_from(status);
+                }
+
+                return Status::OK;
+            }();
+
+            if (defines::status::is_ok(rotary_rehome_status)) {
                 display.line1_puts("  ROTARY REHOMING   ");
                 display.line2_puts("     COMPLETED      ");
+                reset_warning(Warning::Rotary_Homing);
                 osDelay(3'000);
             } else {
                 display.line1_puts("  ROTARY REHOMING   ");
                 display.line2_puts("       FAILED       ");
                 osDelay(3'000);
+                set_warning(WarningLevel::High, Warning::Rotary_Homing);
+                ui_warning(WarningLevel::High);
                 return Status::ERROR;
             }
         }
