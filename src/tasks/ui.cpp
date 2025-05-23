@@ -872,6 +872,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 if (warning == Warning::Rotary_Homing) {
                     display.line1_puts(" CLEARING ON REHOME ");
                 }
+                else if (warning == Warning::High_Temp) {
+                    display.line1_puts(" CLEARING ON CYCLE  ");
+                }
                 else {
                     display.line1_puts("     CLEAR NOW      ");
                 }

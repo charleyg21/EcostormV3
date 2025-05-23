@@ -519,6 +519,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 auto status = valve::rehome();
                 if (not defines::status::is_ok(status)) {
                     set_warning(WarningLevel::High, Warning::Rotary_Homing);
+                    ui_warning(WarningLevel::High);
                     return defines::status::map_from(status);
                 }
 
@@ -539,8 +540,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 display.line1_puts("  ROTARY REHOMING   ");
                 display.line2_puts("       FAILED       ");
                 osDelay(3'000);
-                set_warning(WarningLevel::High, Warning::Rotary_Homing);
-                ui_warning(WarningLevel::High);
                 return Status::ERROR;
             }
         }
@@ -613,6 +612,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             constexpr uint32_t loop_delay = 1'000;
             constexpr uint32_t pushpull_delay = 5'000;
 
+            const uint32_t overheat_time = 5 * 60 * 1000;
+            const uint32_t overheat_temp = 110;
+            uint32_t overheating = 0;
+
             constexpr int16_t target = 36;
             commands::heater::turn_on(target);
 
@@ -649,6 +652,19 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 osDelay(loop_delay);
                 total_time += osKernelGetTickCount() - start;
                 pushpull_time += osKernelGetTickCount() - start;
+                
+                if (heater >= overheat_temp) {
+                    overheating += osKernelGetTickCount() - start;
+                }
+                else {
+                    overheating = 0;
+                }
+
+                if (overheating >= overheat_time) {
+                    set_warning(WarningLevel::High, Warning::High_Temp);
+                    ui_warning(WarningLevel::High);
+                    return Status::ERROR;
+                }
 
                 if (total_time >= activating_time) {
                     return Status::OK;
@@ -661,6 +677,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         if (defines::status::is_ok(activating_status)) {
             display.line1_puts("     ACTIVATING     ");
             display.line2_puts("     COMPLETED      ");
+            reset_warning(Warning::High_Temp);
         } else {
             display.line1_puts("     ACTIVATING     ");
             display.line2_puts("      FAILED        ");

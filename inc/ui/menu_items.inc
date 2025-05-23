@@ -261,7 +261,7 @@ Menu main_menu_errors = {
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = reset_warning,
+    .callback = nullptr,
     };
 
     Menu errors_low_temp = {
