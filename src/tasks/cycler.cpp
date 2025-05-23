@@ -616,6 +616,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             const uint32_t overheat_temp = 110;
             uint32_t overheating = 0;
 
+            const uint32_t underheat_time = 5 * 60 * 1000;
+            const uint32_t underheat_threshold = 2;
+            uint32_t underheating = 0;
+
             constexpr int16_t target = 36;
             commands::heater::turn_on(target);
 
@@ -660,10 +664,21 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                     overheating = 0;
                 }
 
+                if (heater < target - underheat_threshold) {
+                    underheating += osKernelGetTickCount() - start;
+                }
+                else {
+                    underheating = 0;
+                }
+
                 if (overheating >= overheat_time) {
                     set_warning(WarningLevel::High, Warning::High_Temp);
                     ui_warning(WarningLevel::High);
                     return Status::ERROR;
+                }
+
+                if (underheating >= underheat_time) {
+                    set_warning(WarningLevel::Normal, Warning::Low_Temp);
                 }
 
                 if (total_time >= activating_time) {

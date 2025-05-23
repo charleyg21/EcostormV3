@@ -341,6 +341,8 @@ namespace warnings {
             leaked = 0;
         }
 
+        //bool low_battery
+
         WarningLevel current_level = get_warning_level();
         
         switch (current_level) {
@@ -348,6 +350,8 @@ namespace warnings {
                 commands::cycler::error_state();
                 ui_warning(Critical);
                 break;
+            case Normal:
+
         }
     }
 } // namespace warnings
