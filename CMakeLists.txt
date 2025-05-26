@@ -103,6 +103,7 @@ list(APPEND SOURCE_FILES
     src/console/commands/thermocouple.cpp
     src/console/commands/valve.cpp
     src/drivers/gpio.cpp
+    src/drivers/adc.cpp
     src/tasks/controllers/heater.cpp
     src/tasks/controllers/syringe.cpp
     src/tasks/controllers/thermocouple.cpp

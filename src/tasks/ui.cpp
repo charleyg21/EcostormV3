@@ -20,6 +20,7 @@
 
 #include "drivers/display.hpp"
 #include "drivers/gpio.hpp"
+#include "drivers/adc.hpp"
 
 #include "helpers/button_filter.hpp"
 #include "helpers/cmsis_os.hpp"
@@ -237,6 +238,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     display.line2_puts("--------------------");
     osDelay(2'000);
     display.line2_puts(VERSION_STRING);
+    osDelay(2'000);
+    float vbat = drivers::adc::read_vbat();
+    display.line2_printf("VBAT: %.2f", vbat);
     osDelay(5'000);
 
 #ifdef DEBUG

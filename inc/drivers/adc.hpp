@@ -40,4 +40,9 @@ inline void clear_vbaten(ADC_HandleTypeDef* hadc)
     LL_ADC_SetCommonPathInternalCh(adc_common, new_path_settings);
 }
 
+/**
+ * Read VBAT
+ */
+float read_vbat();
+
 } // namespace drivers::adc
