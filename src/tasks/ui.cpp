@@ -925,7 +925,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             break;
         case ThreadFlag::BATTERY_WARNING:
             ui::start_holding_awake();
-            handle_high_warning();
+            handle_battery_warning();
             ui::end_holding_awake();
             break;
         case ThreadFlag::MOVE_UP:
