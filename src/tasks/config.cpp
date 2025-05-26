@@ -19,6 +19,7 @@
 #include "commands/cycler.hpp"
 #include "drivers/rtc.hpp"
 #include "drivers/gpio.hpp"
+#include "drivers/adc.hpp"
 #include "helpers/cmsis_os.hpp"
 #include "commands/warnings.hpp"
 
@@ -266,6 +267,22 @@ std::tuple<Status, bool> get_configured(void)
     return std::make_tuple(status, configured);
 }
 
+void update_vbat(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<UPDATE_VBAT> return_value {};
+    const auto send_status = send_and_block<UPDATE_VBAT>(params, return_value);
+}
+
+float get_vbat(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_VBAT> return_value {};
+    const auto send_status = send_and_block<GET_VBAT>(params, return_value);
+    const auto [vbat] = return_value;
+    return vbat;
+}
+
 } // namespace commands::config
 
 namespace warnings {
@@ -276,6 +293,10 @@ namespace warnings {
 
     #define LEAK_TIME 5
     uint8_t leaked = 0;
+
+    #define LOW_VBAT_TIME 10
+    const float LOW_VBAT = 2.2f;
+    uint8_t low_battery = 0;
 
     void set_warning(WarningLevel new_warning_level, Warning new_warning) {
         const auto params = std::make_tuple(new_warning_level, new_warning);
@@ -341,7 +362,19 @@ namespace warnings {
             leaked = 0;
         }
 
-        //bool low_battery
+        float battery = commands::config::get_vbat();
+        bool is_low_battery = false;
+
+        if (battery < LOW_VBAT) {
+            if (low_battery++ >= LOW_VBAT_TIME) {
+                set_warning(Normal, Low_Battery);
+                low_battery = 0;
+                is_low_battery = true;
+            }
+        }
+        else {
+            low_battery = 0;
+        }
 
         WarningLevel current_level = get_warning_level();
         
@@ -351,10 +384,16 @@ namespace warnings {
                 ui_warning(Critical);
                 break;
             case Normal:
+                if (is_low_battery) ui_warning(Normal);
+                break;
 
         }
     }
 } // namespace warnings
+
+namespace drivers::adc {
+    float last_vbat = 3.0f;
+}
 
 /////////////////////////
 // Timer thread target //
@@ -490,6 +529,17 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
               const auto configured = config.as_struct.configured;
               return Signature<GET_NUM_RINSES>::ReturnValue { configured };
           };
+    
+    const auto handle_update_vbat
+            = [](Signature<UPDATE_VBAT>::Parameters params) {
+        drivers::adc::last_vbat = drivers::adc::read_vbat();
+        return Signature<UPDATE_VBAT>::ReturnValue {};
+    };
+
+    const auto handle_get_vbat
+            = [](Signature<GET_VBAT>::Parameters params) {
+        return Signature<GET_VBAT>::ReturnValue { drivers::adc::last_vbat };
+    };
 
     const auto handle_alarm = []() {
         constexpr auto CYCLE = commands::cycler::CYCLE;
@@ -616,6 +666,16 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_CONFIGURED: {
                 handle_queue<GET_CONFIGURED>(
                     GET_CONFIGURED_QUEUE, handle_get_configured);
+                break;
+            }
+            case ThreadFlag::UPDATE_VBAT: {
+                handle_queue<UPDATE_VBAT>(
+                    UPDATE_VBAT_QUEUE, handle_update_vbat);
+                break;
+            }
+            case ThreadFlag::GET_VBAT: {
+                handle_queue<GET_VBAT>(
+                    GET_VBAT_QUEUE, handle_get_vbat);
                 break;
             }
             case ThreadFlag::SET_WARNING: {

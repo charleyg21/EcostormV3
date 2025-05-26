@@ -42,6 +42,7 @@ namespace {
     FUNC(MOVE_DOWN_HOLDING)                                                            \
     FUNC(CRITICAL_WARNING)                                                             \
     FUNC(HIGH_WARNING)                                                                 \
+    FUNC(BATTERY_WARNING)                                                              \
     FUNC(SELECT)                                                                       \
     FUNC(TIMEOUT)                                                                                                                              
 
@@ -154,6 +155,9 @@ namespace warnings {
                 break;
             case WarningLevel::High:
                 THREAD.set_flag(::ThreadFlag::HIGH_WARNING);
+                break;
+            case WarningLevel::Normal:
+                THREAD.set_flag(::ThreadFlag::BATTERY_WARNING);
                 break;
         }
     }
@@ -807,6 +811,20 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
     };
 
+    const auto handle_battery_warning = [&]() {
+        display.line1_puts("!      ERROR       !");
+
+        for (int i = 0; i < 3; i++) {
+            display.line2_puts("      1 error       ");
+            warning_flash();
+            osDelay(500);
+            display.line2_puts("    Low Battery     ");
+            osDelay(1'000);
+            display.line2_puts("   Rotary Homing    ");
+            osDelay(1'000);
+        }
+    };
+
     {
         const auto [_, configured] = commands::config::get_configured();
         if (not configured) {
@@ -904,6 +922,12 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             ui::start_holding_awake();
             handle_high_warning();
             ui::end_holding_awake();
+            break;
+        case ThreadFlag::BATTERY_WARNING:
+            ui::start_holding_awake();
+            handle_high_warning();
+            ui::end_holding_awake();
+            break;
         case ThreadFlag::MOVE_UP:
             if (awake && !hold_awake) {
                 menu = menu->move_up();

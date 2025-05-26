@@ -33,6 +33,8 @@
     FUNC(GET_DISPENSE_TIME)                                                            \
     FUNC(SET_CONFIGURED)                                                               \
     FUNC(GET_CONFIGURED)                                                               \
+    FUNC(UPDATE_VBAT)                                                                  \
+    FUNC(GET_VBAT)                                                                     \
     FUNC(SET_WARNING)                                                                  \
     FUNC(GET_WARNINGS)                                                                 \
     FUNC(GET_WARNING_LEVEL)                                                            \
@@ -67,6 +69,8 @@ namespace config {
 
     Status set_configured(bool configured);
     std::tuple<Status, bool> get_configured(void);
+    
+    void update_vbat(void);
 } // namespace config
 
 template <> struct Signature<config::SET_TIME> {
@@ -137,6 +141,16 @@ template <> struct Signature<config::SET_CONFIGURED> {
 template <> struct Signature<config::GET_CONFIGURED> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<bool>;
+};
+
+template <> struct Signature<config::UPDATE_VBAT> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_VBAT> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<float>;
 };
 
 template <> struct Signature<config::SET_WARNING> {

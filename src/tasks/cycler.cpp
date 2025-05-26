@@ -804,6 +804,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         ui::start_holding_awake();
         const auto status = cycle();
         ui::end_holding_awake();
+        commands::config::update_vbat();
         return Signature<CYCLE>::ReturnValue { status };
     };
 
