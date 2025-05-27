@@ -294,8 +294,8 @@ namespace warnings {
     #define LEAK_TIME 5
     uint8_t leaked = 0;
 
-    #define LOW_VBAT_TIME 10
-    const float LOW_VBAT = 2.2f;
+    #define LOW_VBAT_TIME 60
+    const float LOW_VBAT = 4.0f;
     uint8_t low_battery = 0;
 
     void set_warning(WarningLevel new_warning_level, Warning new_warning) {
@@ -363,13 +363,13 @@ namespace warnings {
         }
 
         float battery = commands::config::get_vbat();
-        bool is_low_battery = false;
+        bool warn_low_battery = false;
 
         if (battery < LOW_VBAT) {
             if (low_battery++ >= LOW_VBAT_TIME) {
                 set_warning(Normal, Low_Battery);
                 low_battery = 0;
-                is_low_battery = true;
+                warn_low_battery = true;
             }
         }
         else {
@@ -384,7 +384,7 @@ namespace warnings {
                 ui_warning(Critical);
                 break;
             case Normal:
-                if (is_low_battery) ui_warning(Normal);
+                if (warn_low_battery) ui_warning(Normal);
                 break;
 
         }

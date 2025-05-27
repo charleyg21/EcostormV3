@@ -242,9 +242,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     display.line2_puts("--------------------");
     osDelay(2'000);
     display.line2_puts(VERSION_STRING);
-    osDelay(2'000);
-    float vbat = drivers::adc::read_vbat();
-    display.line2_printf("VBAT: %.2f", vbat);
     osDelay(5'000);
 
 #ifdef DEBUG
@@ -812,6 +809,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     };
 
     const auto handle_battery_warning = [&]() {
+        float vbat = commands::config::get_vbat();
+
         display.line1_puts("!      ERROR       !");
 
         for (int i = 0; i < 3; i++) {
@@ -820,7 +819,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             osDelay(500);
             display.line2_puts("    Low Battery     ");
             osDelay(1'000);
-            display.line2_puts("   Rotary Homing    ");
+            display.line2_printf("        %.2fV       ", vbat);
             osDelay(1'000);
         }
     };

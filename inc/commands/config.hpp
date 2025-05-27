@@ -71,6 +71,7 @@ namespace config {
     std::tuple<Status, bool> get_configured(void);
     
     void update_vbat(void);
+    float get_vbat(void);
 } // namespace config
 
 template <> struct Signature<config::SET_TIME> {
