@@ -128,7 +128,7 @@ void init_all(void)
 } // namespace filters
 
 namespace ui {
-    #define SLEEP_TIME 5000
+    #define SLEEP_TIME 300'000
     bool awake = true;
     bool hold_awake = false;
     TimerHandle_t _sleep_timer = NULL;
@@ -719,7 +719,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         using namespace warnings;
 
         Warning warning = (Warning) (menu->tag);
-        if (warning == Warning::Rotary_Homing) return nullptr;
+        if (warning == Warning::Low_Battery) commands::config::update_vbat();
         warnings::reset_warning(warning);
         return nullptr;
     };
@@ -819,7 +819,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             osDelay(500);
             display.line2_puts("    Low Battery     ");
             osDelay(1'000);
-            display.line2_printf("        %.2fV       ", vbat);
+            display.line2_printf("       %.2fV        ", vbat);
             osDelay(1'000);
         }
     };

@@ -295,7 +295,7 @@ namespace warnings {
     uint8_t leaked = 0;
 
     #define LOW_VBAT_TIME 60
-    const float LOW_VBAT = 4.0f;
+    const float LOW_VBAT = 2.2f;
     uint8_t low_battery = 0;
 
     void set_warning(WarningLevel new_warning_level, Warning new_warning) {
