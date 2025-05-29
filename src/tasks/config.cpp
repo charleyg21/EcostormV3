@@ -290,6 +290,7 @@ namespace warnings {
     using namespace commands::config;
 
     WarningLevel warning_level = WarningLevel::None;
+    Warning active_warning = Warning::Overflow;
 
     #define LEAK_TIME 5
     uint8_t leaked = 0;
@@ -310,6 +311,14 @@ namespace warnings {
         const auto send_status = send_and_block<GET_WARNINGS>(params, return_value);
         const auto [warnings] = return_value;
         return warnings;
+    }
+
+    Warning get_active_warning(void) {
+        const auto params = std::make_tuple();
+        ReturnValue<GET_ACTIVE_WARNING> return_value {};
+        const auto send_status = send_and_block<GET_ACTIVE_WARNING>(params, return_value);
+        const auto [warning] = return_value;
+        return warning;
     }
 
     WarningLevel get_warning_level(void) {
@@ -556,7 +565,9 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         config.as_struct.warnings = new_warnings;
         write_config(config.as_words);
         WarningLevel new_warning_level = warnings::_warning_level_from_warnings(1 << warning);
-        if (new_warning_level > warnings::warning_level) warnings::warning_level = new_warning_level;
+        if (new_warning_level > warnings::warning_level) {
+            warnings::warning_level = new_warning_level;
+            warnings::active_warning = warning;
 
         return Signature<SET_WARNING>::ReturnValue {};
     };
@@ -565,6 +576,11 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             = [&config](Signature<GET_WARNINGS>::Parameters params) {
         uint8_t warnings = config.as_struct.warnings;
         return Signature<GET_WARNINGS>::ReturnValue { warnings };
+    };
+
+    const auto handle_get_active_warning
+            = [](Signature<GET_ACTIVE_WARNING>::Parameters params) {
+        return Signature<GET_ACTIVE_WARNING>::ReturnValue { warnings::active_warning };
     };
 
     const auto handle_get_warning_level
@@ -686,6 +702,11 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_WARNINGS: {
                 handle_queue<GET_WARNINGS>(
                     GET_WARNINGS_QUEUE, handle_get_warnings);
+                break;
+            }
+            case ThreadFlag::GET_ACTIVE_WARNING: {
+                handle_queue<GET_ACTIVE_WARNING>(
+                    GET_ACTIVE_WARNING_QUEUE, handle_get_active_warning);
                 break;
             }
             case ThreadFlag::GET_WARNING_LEVEL: {

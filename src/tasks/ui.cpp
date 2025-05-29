@@ -739,72 +739,50 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto handle_critical_warning = [&]() {
         using namespace warnings;
 
-        uint8_t warnings = get_warnings();
-        bool overflow = _is_warning(warnings, Warning::Overflow);
-        bool syringe_homing = _is_warning(warnings, Warning::Syringe_Homing);
-
-        display.line1_puts("!!    CRITICAL    !!");
+        Warning active_warning = get_active_warning();
 
         while (true) {
-            if (overflow && syringe_homing) {
-                display.line2_puts("      2 errors      ");
-                warning_flash();
-                osDelay(500);
-                display.line2_puts("      Overflow      ");
-                osDelay(1'000);
-                display.line2_puts("   Syringe Homing   ");
-                osDelay(1'000);
+            display.line1_puts("!!    CRITICAL    !!");
+
+            switch (active_warning) {
+                case Warning::Overflow:
+                    display.line2_puts("      Overflow      ");
+                    break;
+                case Warning::Syringe_Homing:
+                    display.line2_puts("   Syringe Homing   ");
+                    break;
             }
-            else if (overflow) {
-                display.line2_puts("      1 error       ");
-                warning_flash();
-                osDelay(500);
-                display.line2_puts("      Overflow      ");
-                osDelay(1'000);
-            }
-            else {
-                display.line2_puts("      1 error       ");
-                warning_flash();
-                osDelay(500);
-                display.line2_puts("   Syringe Homing   ");
-                osDelay(1'000);
-            }
+
+            warning_flash();
+            osDelay(500);
+            display.line1_puts("  DISCONNECT POWER  ");
+            osDelay(1'000);
+            display.line1_puts("!!    CRITICAL    !!");
+            osDelay(1'000);
+            display.line1_puts("  DISCONNECT POWER  ");
+            osDelay(5'000);
         }
     };
 
     const auto handle_high_warning = [&]() {
         using namespace warnings;
 
-        uint8_t warnings = get_warnings();
-        bool high_temp = _is_warning(warnings, Warning::High_Temp);
-        bool rotary_homing = _is_warning(warnings, Warning::Rotary_Homing);
+        Warning active_warning = get_active_warning();
 
         display.line1_puts("!      ERROR       !");
 
         for (int i = 0; i < 3; i++) {
-            if (high_temp && rotary_homing) {
-                display.line2_puts("      2 errors      ");
-                warning_flash();
-                osDelay(500);
-                display.line2_puts("  High Temperature  ");
-                osDelay(1'000);
-                display.line2_puts("   Rotary Homing    ");
-                osDelay(1'000);
+            switch (active_warning) {
+                case Warning::High_Temp:
+                    display.line2_puts("  High Temperature  ");
+                    break;
+                case Warning::Rotary_Homing:
+                    display.line2_puts("   Rotary Homing    ");
+                    break;
             }
-            else if (high_temp) {
-                display.line2_puts("      1 error       ");
-                warning_flash();
-                osDelay(500);
-                display.line2_puts("  High Temperature  ");
-                osDelay(1'000);
-            }
-            else {
-                display.line2_puts("      1 error       ");
-                warning_flash();
-                osDelay(500);
-                display.line2_puts("   Rotary Homing    ");
-                osDelay(1'000);
-            }
+
+            warning_flash();
+            osDelay(2'500);
         }
     };
 
@@ -814,13 +792,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         display.line1_puts("!      ERROR       !");
 
         for (int i = 0; i < 3; i++) {
-            display.line2_puts("      1 error       ");
-            warning_flash();
-            osDelay(500);
             display.line2_puts("    Low Battery     ");
-            osDelay(1'000);
+            warning_flash();
+            osDelay(1'500);
             display.line2_printf("       %.2fV        ", vbat);
-            osDelay(1'000);
+            osDelay(2'000);
         }
     };
 

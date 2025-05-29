@@ -37,6 +37,7 @@
     FUNC(GET_VBAT)                                                                     \
     FUNC(SET_WARNING)                                                                  \
     FUNC(GET_WARNINGS)                                                                 \
+    FUNC(GET_ACTIVE_WARNING)                                                           \
     FUNC(GET_WARNING_LEVEL)                                                            \
     FUNC(RESET_WARNINGS)                                                               \
     FUNC(RESET_WARNING)                                                              
@@ -162,6 +163,11 @@ template <> struct Signature<config::SET_WARNING> {
 template <> struct Signature<config::GET_WARNINGS> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<uint8_t>;
+};
+
+template <> struct Signature<config::GET_ACTIVE_WARNING> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<warnings::Warning>;
 };
 
 template <> struct Signature<config::GET_WARNING_LEVEL> {
