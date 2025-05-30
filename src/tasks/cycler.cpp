@@ -613,11 +613,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             constexpr uint32_t pushpull_delay = 5'000;
 
             const uint32_t overheat_time = 5 * 60 * 1000;
-            const uint32_t overheat_temp = 110;
+            const int16_t overheat_temp = 110;
             uint32_t overheating = 0;
 
             const uint32_t underheat_time = 5 * 60 * 1000;
-            const uint32_t underheat_threshold = 2;
+            const int16_t underheat_threshold = 2;
             uint32_t underheating = 0;
 
             constexpr int16_t target = 36;
