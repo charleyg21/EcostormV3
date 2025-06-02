@@ -55,9 +55,7 @@
         "ctime": "cpp",
         "optional": "cpp",
         "xmemory": "cpp",
-        "xtr1common": "cpp",
-        "cmsis_os.h": "c",
-        "stm32g0xx_hal.h": "c"
+        "xtr1common": "cpp"
     },
     "C_Cpp.errorSquiggles": "Enabled",
     "cmake.configureOnOpen": false
