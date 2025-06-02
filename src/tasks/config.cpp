@@ -568,6 +568,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         if (new_warning_level > warnings::warning_level) {
             warnings::warning_level = new_warning_level;
             warnings::active_warning = warning;
+        }
 
         return Signature<SET_WARNING>::ReturnValue {};
     };
