@@ -362,7 +362,21 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
-    const auto prime = [](const Menu* menu) {
+    const auto prime = [&display](const Menu* menu) {
+        using namespace warnings;
+
+        WarningLevel level = get_warning_level();
+        uint8_t warnings = get_warnings();
+        WarningLevel logged_level = _warning_level_from_warnings(warnings);
+
+        if (level == WarningLevel::Critical 
+                || logged_level == WarningLevel::Critical) {
+            display.line1_puts("    ERRORS MUST     ");
+            display.line2_puts("    BE CLEARED      ");
+            osDelay(1'000);
+            return nullptr;
+        }
+
         commands::cycler::prime();
         return nullptr;
     };
