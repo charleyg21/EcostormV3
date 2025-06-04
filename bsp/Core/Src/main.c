@@ -244,7 +244,7 @@ void init_cycler_task_globals(osThreadId_t);
 int main(void)
 {
     /* USER CODE BEGIN 1 */
-
+    
     /* USER CODE END 1 */
 
     /* MCU Configuration--------------------------------------------------------*/

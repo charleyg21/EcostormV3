@@ -255,6 +255,60 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     //TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
     //xTimerStart(_test_timer, 0);
 
+    const auto warning_flash = [&]() {
+        LCD_BL.set();
+        osDelay(125);
+        LCD_BL.reset();
+        osDelay(125);
+        LCD_BL.set();
+        osDelay(125);
+        LCD_BL.reset();
+        osDelay(125);
+        LCD_BL.set();
+    };
+
+    {
+        using namespace warnings;
+
+        uint8_t warnings = get_warnings();
+        WarningLevel warning_level = get_warning_level();
+        
+        if (warnings != 0 && warning_level == WarningLevel::None) {
+            display.line1_puts("!  PENDING ERRORS  !");
+            
+            for (int i = 0; i < 2; i++) {
+                display.line2_puts("                    ");
+                warning_flash();
+                osDelay(500);
+
+                if (_is_warning(warnings, Warning::Overflow)) {
+                    display.line2_puts("      Overflow      ");
+                    osDelay(1'000);
+                }
+                if (_is_warning(warnings, Warning::Rotary_Homing)) {
+                    display.line2_puts("   Rotary Homing    ");
+                    osDelay(1'000);
+                }
+                if (_is_warning(warnings, Warning::Syringe_Homing)) {
+                    display.line2_puts("   Syringe Homing   ");
+                    osDelay(1'000);
+                }
+                if (_is_warning(warnings, Warning::High_Temp)) {
+                    display.line2_puts("  High Temperature  ");
+                    osDelay(1'000);
+                }
+                if (_is_warning(warnings, Warning::Low_Temp)) {
+                    display.line2_puts("  Low Temperature   ");
+                    osDelay(1'000);
+                }
+                if (_is_warning(warnings, Warning::Low_Battery)) {
+                    display.line2_puts("    Low Battery     ");
+                    osDelay(1'000);
+                }
+            }
+        }
+    }
+
     ///////////////////
     // Menu commands //
     ///////////////////
@@ -724,18 +778,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
-    const auto warning_flash = [&]() {
-        LCD_BL.set();
-        osDelay(125);
-        LCD_BL.reset();
-        osDelay(125);
-        LCD_BL.set();
-        osDelay(125);
-        LCD_BL.reset();
-        osDelay(125);
-        LCD_BL.set();
-    };
-
     const auto handle_critical_warning = [&]() {
         using namespace warnings;
 
@@ -755,11 +797,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             warning_flash();
             osDelay(500);
-            display.line1_puts("  DISCONNECT POWER  ");
+            display.line1_puts("!!     UNPLUG     !!");
             osDelay(1'000);
             display.line1_puts("!!    CRITICAL    !!");
             osDelay(1'000);
-            display.line1_puts("  DISCONNECT POWER  ");
+            display.line1_puts("!!     UNPLUG     !!");
             osDelay(5'000);
         }
     };
@@ -769,7 +811,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         Warning active_warning = get_active_warning();
 
-        display.line1_puts("!      ERROR       !");
+        display.line1_puts("!      ALARM       !");
 
         for (int i = 0; i < 3; i++) {
             switch (active_warning) {
@@ -789,7 +831,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto handle_battery_warning = [&]() {
         float vbat = commands::config::get_vbat();
 
-        display.line1_puts("!      ERROR       !");
+        display.line1_puts("!      ALARM       !");
 
         for (int i = 0; i < 3; i++) {
             display.line2_puts("    Low Battery     ");
@@ -866,15 +908,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             Warning warning = (Warning) (menu->tag);
 
             if (_is_warning(warnings, warning)) {
-                if (warning == Warning::Rotary_Homing) {
-                    display.line1_puts(" CLEARING ON REHOME ");
-                }
-                else if (warning == Warning::High_Temp) {
-                    display.line1_puts(" CLEARING ON CYCLE  ");
-                }
-                else {
-                    display.line1_puts("     CLEAR NOW      ");
-                }
+                display.line1_puts("     CLEAR NOW      ");
             }
         }
 
@@ -894,9 +928,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             handle_critical_warning();
             break;
         case ThreadFlag::HIGH_WARNING:
-            ui::start_holding_awake();
             handle_high_warning();
-            ui::end_holding_awake();
             break;
         case ThreadFlag::BATTERY_WARNING:
             ui::start_holding_awake();

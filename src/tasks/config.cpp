@@ -120,7 +120,7 @@ FOR_ALL_CONFIG_COMMANDS(DEFINE_SET_THREAD_FLAG)
 
 namespace commands::config {
 
-
+bool homed = false;
 
 Status set_time(uint8_t hours, uint8_t minutes)
 {
@@ -281,6 +281,20 @@ float get_vbat(void)
     const auto send_status = send_and_block<GET_VBAT>(params, return_value);
     const auto [vbat] = return_value;
     return vbat;
+}
+
+void set_homed(bool homed) {
+    const auto params = std::make_tuple(homed);
+    ReturnValue<SET_HOMED> return_value {};
+    const auto send_status = send_and_block<SET_HOMED>(params, return_value);
+}
+
+bool get_homed(void) {
+    const auto params = std::make_tuple();
+    ReturnValue<GET_HOMED> return_value {};
+    const auto send_status = send_and_block<GET_HOMED>(params, return_value);
+    const auto [homed] = return_value;
+    return homed;
 }
 
 } // namespace commands::config
@@ -550,6 +564,18 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         return Signature<GET_VBAT>::ReturnValue { drivers::adc::last_vbat };
     };
 
+    const auto handle_set_homed
+            = [](Signature<SET_HOMED>::Parameters params) {
+        const auto [homed] = params;
+        commands::config::homed = homed;
+        return Signature<SET_HOMED>::ReturnValue {};
+    };
+
+    const auto handle_get_homed
+            = [](Signature<GET_HOMED>::Parameters params) {
+        return Signature<GET_HOMED>::ReturnValue { commands::config::homed };
+    };
+
     const auto handle_alarm = []() {
         constexpr auto CYCLE = commands::cycler::CYCLE;
         using Signature = commands::Signature<CYCLE>;
@@ -565,7 +591,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         config.as_struct.warnings = new_warnings;
         write_config(config.as_words);
         WarningLevel new_warning_level = warnings::_warning_level_from_warnings(1 << warning);
-        if (new_warning_level > warnings::warning_level) {
+        if (new_warning_level >= warnings::warning_level) {
             warnings::warning_level = new_warning_level;
             warnings::active_warning = warning;
         }
@@ -693,6 +719,16 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_VBAT: {
                 handle_queue<GET_VBAT>(
                     GET_VBAT_QUEUE, handle_get_vbat);
+                break;
+            }
+            case ThreadFlag::SET_HOMED: {
+                handle_queue<SET_HOMED>(
+                    SET_HOMED_QUEUE, handle_set_homed);
+                break;
+            }
+            case ThreadFlag::GET_HOMED: {
+                handle_queue<GET_HOMED>(
+                    GET_HOMED_QUEUE, handle_get_homed);
                 break;
             }
             case ThreadFlag::SET_WARNING: {

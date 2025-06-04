@@ -212,7 +212,7 @@ Menu main_menu_manual_mode = {
 Menu main_menu_errors = {
 .tag = 0,
 .line1 = "       SELECT       ",
-.line2 = "       Errors       ",
+.line2 = "       Alarms       ",
 .parent = nullptr,
 .child = nullptr,
 .up = nullptr,
@@ -239,7 +239,7 @@ Menu main_menu_errors = {
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = nullptr,
+    .callback = reset_warning,
     };
 
     Menu errors_syringe = {
@@ -261,7 +261,7 @@ Menu main_menu_errors = {
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
-    .callback = nullptr,
+    .callback = reset_warning,
     };
 
     Menu errors_low_temp = {

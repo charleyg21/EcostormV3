@@ -285,7 +285,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         if (defines::status::is_ok(rehome_status)) {
             display.line1_puts("      REHOMING      ");
             display.line2_puts("      COMPLETE      ");
-            reset_warning(Warning::Rotary_Homing);
+            config::set_homed(true);
         } else {
             display.line1_puts("      REHOMING      ");
             display.line2_puts("       FAILED       ");
@@ -295,8 +295,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return rehome_status;
     };
 
-    const auto rinse = [&display](void) {
+    const auto rinse = [&display, &rehome_system](void) {
         using namespace commands;
+
+        bool homed = config::get_homed();
+        if (!homed) {
+            auto status = rehome_system();
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+        }
 
         const auto [get_status, num_rinses] = commands::config::get_num_rinses();
         if (not defines::status::is_ok(get_status)) {
@@ -350,8 +358,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return Status::OK;
     };
 
-    const auto rot_syringe_test = [&display](void) {
+    const auto rot_syringe_test = [&display, &rehome_system](void) {
         using namespace commands;
+
+        bool homed = config::get_homed();
+        if (!homed) {
+            auto status = rehome_system();
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+        }
 
         const auto pull_status = [&display]() {
             display.line1_puts("       DOSING       ");
@@ -417,6 +433,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
     const auto prime = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
+
+        bool homed = config::get_homed();
+        if (!homed) {
+            auto status = rehome_system();
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+        }
 
         const auto pull_status = [&display]() {
             display.line1_puts("       DOSING       ");
@@ -508,39 +532,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
-        uint8_t logged_warnings = get_warnings();
-        if (_is_warning(logged_warnings, Warning::Rotary_Homing)) {
-            using namespace warnings;
-
-            const auto rotary_rehome_status = [&display]() {
-                display.line1_puts("  ROTARY REHOMING   ");
-                display.line2_puts("        ...         ");
-
-                auto status = valve::rehome();
-                if (not defines::status::is_ok(status)) {
-                    set_warning(WarningLevel::High, Warning::Rotary_Homing);
-                    ui_warning(WarningLevel::High);
-                    return defines::status::map_from(status);
-                }
-
-                status = valve::move_to(valve::Position::HOME);
-                if (not defines::status::is_ok(status)) {
-                    return defines::status::map_from(status);
-                }
-
-                return Status::OK;
-            }();
-
-            if (defines::status::is_ok(rotary_rehome_status)) {
-                display.line1_puts("  ROTARY REHOMING   ");
-                display.line2_puts("     COMPLETED      ");
-                reset_warning(Warning::Rotary_Homing);
-                osDelay(3'000);
-            } else {
-                display.line1_puts("  ROTARY REHOMING   ");
-                display.line2_puts("       FAILED       ");
-                osDelay(3'000);
-                return Status::ERROR;
+        bool homed = config::get_homed();
+        if (!homed) {
+            auto status = rehome_system();
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
             }
         }
 
@@ -692,7 +688,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         if (defines::status::is_ok(activating_status)) {
             display.line1_puts("     ACTIVATING     ");
             display.line2_puts("     COMPLETED      ");
-            reset_warning(Warning::High_Temp);
         } else {
             display.line1_puts("     ACTIVATING     ");
             display.line2_puts("      FAILED        ");

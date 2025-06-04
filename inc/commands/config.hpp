@@ -35,6 +35,8 @@
     FUNC(GET_CONFIGURED)                                                               \
     FUNC(UPDATE_VBAT)                                                                  \
     FUNC(GET_VBAT)                                                                     \
+    FUNC(SET_HOMED)                                                                    \
+    FUNC(GET_HOMED)                                                                    \
     FUNC(SET_WARNING)                                                                  \
     FUNC(GET_WARNINGS)                                                                 \
     FUNC(GET_ACTIVE_WARNING)                                                           \
@@ -73,6 +75,9 @@ namespace config {
     
     void update_vbat(void);
     float get_vbat(void);
+
+    void set_homed(bool homed);
+    bool get_homed(void);
 } // namespace config
 
 template <> struct Signature<config::SET_TIME> {
@@ -153,6 +158,16 @@ template <> struct Signature<config::UPDATE_VBAT> {
 template <> struct Signature<config::GET_VBAT> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<float>;
+};
+
+template <> struct Signature<config::SET_HOMED> {
+    using Parameters = std::tuple<bool>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_HOMED> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<bool>;
 };
 
 template <> struct Signature<config::SET_WARNING> {
