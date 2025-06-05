@@ -313,14 +313,14 @@ Menu main_menu_errors = {
     errors_battery.down = &errors_exit;
     errors_exit.down = nullptr;
 
-main_menu_first_time.up = nullptr;
-main_menu_settings.up = &main_menu_first_time;
-main_menu_manual_mode.up = &main_menu_settings;
+main_menu_settings.up = nullptr;
+main_menu_first_time.up = &main_menu_settings;
+main_menu_manual_mode.up = &main_menu_first_time;
 main_menu_errors.up = &main_menu_manual_mode;
 
-main_menu_first_time.down = &main_menu_settings;
-main_menu_settings.down = &main_menu_manual_mode;
+main_menu_settings.down = &main_menu_first_time;
+main_menu_first_time.down = &main_menu_manual_mode;
 main_menu_manual_mode.down = &main_menu_errors;
 main_menu_errors.down = nullptr;
 
-const Menu* main_menu = &main_menu_first_time;
+const Menu* main_menu = &main_menu_settings;
