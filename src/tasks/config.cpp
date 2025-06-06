@@ -33,7 +33,7 @@ namespace {
 
 #define FOR_ALL_THREAD_FLAGS(FUNC)                                                     \
     FOR_ALL_CONFIG_COMMANDS(FUNC)                                                      \
-    FUNC(ALARM)
+    FUNC(PRESET)
 
 enum class ThreadFlag : uint32_t {
 #define DECLARE_ENUM(FLAG) FLAG,
@@ -450,7 +450,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         if (level == WarningLevel::Critical 
                 || logged_level == WarningLevel::Critical) return;
 
-        THREAD.set_flag(ThreadFlag::ALARM); 
+        THREAD.set_flag(ThreadFlag::PRESET); 
     };
 
     using namespace commands;
@@ -576,7 +576,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         return Signature<GET_HOMED>::ReturnValue { commands::config::homed };
     };
 
-    const auto handle_alarm = []() {
+    const auto handle_preset = []() {
         constexpr auto CYCLE = commands::cycler::CYCLE;
         using Signature = commands::Signature<CYCLE>;
         Signature::Parameters params {};
@@ -761,8 +761,8 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
                     RESET_WARNING_QUEUE, handle_reset_warning);
                 break;
             }
-            case ThreadFlag::ALARM: {
-                handle_alarm();
+            case ThreadFlag::PRESET: {
+                handle_preset();
                 break;
             }
             case ThreadFlag::UNKNOWN: {

@@ -365,14 +365,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto prime = [&display](const Menu* menu) {
         using namespace warnings;
 
-        WarningLevel level = get_warning_level();
         uint8_t warnings = get_warnings();
-        WarningLevel logged_level = _warning_level_from_warnings(warnings);
 
-        if (level == WarningLevel::Critical 
-                || logged_level == WarningLevel::Critical) {
-            display.line1_puts("    ERRORS MUST     ");
-            display.line2_puts("    BE CLEARED      ");
+        if (warnings != 0) {
+            display.line1_puts("    ALARMS MUST     ");
+            display.line2_puts("  BE CLEARED FIRST  ");
             osDelay(1'000);
             return nullptr;
         }
@@ -384,14 +381,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display](const Menu* menu) {
         using namespace warnings;
 
-        WarningLevel level = get_warning_level();
         uint8_t warnings = get_warnings();
-        WarningLevel logged_level = _warning_level_from_warnings(warnings);
 
-        if (level == WarningLevel::Critical 
-                || logged_level == WarningLevel::Critical) {
-            display.line1_puts("    ERRORS MUST     ");
-            display.line2_puts("    BE CLEARED      ");
+        if (warnings != 0) {
+            display.line1_puts("    ALARMS MUST     ");
+            display.line2_puts("  BE CLEARED FIRST  ");
             osDelay(1'000);
             return nullptr;
         }
@@ -408,14 +402,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle_continuously = [&display](const Menu* menu) {
         using namespace warnings;
 
-        WarningLevel level = get_warning_level();
         uint8_t warnings = get_warnings();
-        WarningLevel logged_level = _warning_level_from_warnings(warnings);
 
-        if (level == WarningLevel::Critical 
-                || logged_level == WarningLevel::Critical) {
-            display.line1_puts("    ERRORS MUST     ");
-            display.line2_puts("    BE CLEARED      ");
+        if (warnings != 0) {
+            display.line1_puts("    ALARMS MUST     ");
+            display.line2_puts("  BE CLEARED FIRST  ");
             osDelay(1'000);
             return nullptr;
         }
@@ -862,7 +853,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             // Set defaults
             commands::config::set_num_cycles(0);
             commands::config::set_num_rinses(
-                3); // TOOD: change 1min rinse time to 1.5min
+                3); // TODO: change 1min rinse time to 1.5min
 
             // Set dispense time to 1 am (i.e. 60 minutes after midnight)
             commands::config::set_dispense_time(0, 60);

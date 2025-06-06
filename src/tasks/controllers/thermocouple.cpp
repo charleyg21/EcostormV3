@@ -147,7 +147,7 @@ void Thread::target(SPI_HandleTypeDef* hspi, osMutexId_t spi_mutex_handle)
     /////////////
 
     const auto is_valid_reading = [](int16_t reading) {
-        constexpr auto max_valid_reading = decltype(reading) { 100 };
+        constexpr auto max_valid_reading = decltype(reading) { 120 };
         constexpr auto min_valid_reading = decltype(reading) { 0 };
         return (reading <= max_valid_reading) && (reading >= min_valid_reading);
     };

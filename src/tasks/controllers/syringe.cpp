@@ -373,7 +373,8 @@ void Thread::target(
     // Measured about 75 mL of liquid with 25,000 syringe steps.
     // John: Changed to 324 steps / ml (by Sherman)
     // Matt/Mike: CHanges to 275, reduced by 15% from 324 to 275 per Charles Greenwald 12/19/2024
-    constexpr uint32_t steps_per_ml = 275;
+    // Hunter: Increase to 350 (6/6/2025)
+    constexpr uint32_t steps_per_ml = 350;
 
     const auto ml_to_steps
         = [](uint32_t ml) { return static_cast<uint32_t>(steps_per_ml * ml); };
