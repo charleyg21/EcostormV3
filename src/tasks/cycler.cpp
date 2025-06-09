@@ -263,11 +263,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             //     return defines::status::map_from(status);
             // }
 
-            status = valve::move_to(valve::Position::SPORES);
-            osDelay(1'000);
-            if (not defines::status::is_ok(status)) {
-                return defines::status::map_from(status);
-            }
+            // status = valve::move_to(valve::Position::SPORES);
+            // osDelay(1'000);
+            // if (not defines::status::is_ok(status)) {
+            //     return defines::status::map_from(status);
+            // }
 
             status = syringe::rehome();
             if (not defines::status::is_ok(status)) {
