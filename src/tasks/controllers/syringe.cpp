@@ -381,8 +381,9 @@ void Thread::target(
 
     const auto rehome = [&](void) {
         bool failed = false;
-        const TickType_t FAIL_TIME = 4 * 60 * 1000;
-        TimerHandle_t _rehome_fail_timer = xTimerCreate("syringe_rehome_fail_timer", FAIL_TIME, pdFALSE, (void*) &failed, _rehome_fail_callback);
+        const TickType_t PUSH_FAIL_TIME = 4 * 60 * 1000;
+        const TickType_t PULL_FAIL_TIME = 3 * 60 * 1000;
+        TimerHandle_t _rehome_fail_timer = xTimerCreate("syringe_rehome_fail_timer", PUSH_FAIL_TIME, pdFALSE, (void*) &failed, _rehome_fail_callback);
         xTimerStart(_rehome_fail_timer, 0);
 
         enable();
@@ -400,6 +401,7 @@ void Thread::target(
         }
 
         xTimerReset(_rehome_fail_timer, 0);
+        xTimerChangePeriod(_rehome_fail_timer, PULL_FAIL_TIME, 0);
         set_direction_pull();
         while (home_is_activated()) {
             step_stepper();

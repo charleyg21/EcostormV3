@@ -273,7 +273,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         uint8_t warnings = get_warnings();
         WarningLevel warning_level = get_warning_level();
         
-        if (warnings != 0 && warning_level == WarningLevel::None) {
+        if (_is_any_warning(warnings) && warning_level == WarningLevel::None) {
             display.line1_puts("!  PENDING ERRORS  !");
             
             for (int i = 0; i < 2; i++) {
@@ -367,7 +367,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         uint8_t warnings = get_warnings();
 
-        if (warnings != 0) {
+        if (_is_any_warning(warnings)) {
             display.line1_puts("    ALARMS MUST     ");
             display.line2_puts("  BE CLEARED FIRST  ");
             osDelay(1'000);
@@ -383,7 +383,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         uint8_t warnings = get_warnings();
 
-        if (warnings != 0) {
+        if (_is_any_warning(warnings)) {
             display.line1_puts("    ALARMS MUST     ");
             display.line2_puts("  BE CLEARED FIRST  ");
             osDelay(1'000);
@@ -404,7 +404,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         uint8_t warnings = get_warnings();
 
-        if (warnings != 0) {
+        if (_is_any_warning(warnings)) {
             display.line1_puts("    ALARMS MUST     ");
             display.line2_puts("  BE CLEARED FIRST  ");
             osDelay(1'000);

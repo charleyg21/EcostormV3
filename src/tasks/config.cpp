@@ -359,6 +359,10 @@ namespace warnings {
         return (warnings >> warning) & 1;
     }
 
+    bool _is_any_warning(uint8_t warnings) {
+        return (warnings & 0x3F) != 0;
+    }
+
     WarningLevel _warning_level_from_warnings(uint8_t warnings) {
         if (_is_warning(warnings, Overflow) || _is_warning(warnings, Syringe_Homing)) {
             return Critical;

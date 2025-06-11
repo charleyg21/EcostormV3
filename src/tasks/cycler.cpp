@@ -608,13 +608,13 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             constexpr uint32_t loop_delay = 1'000;
             constexpr uint32_t pushpull_delay = 5'000;
 
-            const uint32_t overheat_time = 5 * 60 * 1000;
+            const uint32_t overheat_timeout = 5 * 60 * 1000;
             const int16_t overheat_temp = 110;
-            uint32_t overheating = 0;
+            uint32_t overheat_time = 0;
 
-            const uint32_t underheat_time = 5 * 60 * 1000;
+            const uint32_t underheat_timeout = 5 * 60 * 1000;
             const int16_t underheat_threshold = 2;
-            uint32_t underheating = 0;
+            uint32_t underheat_time = 0;
 
             constexpr int16_t target = 36;
             commands::heater::turn_on(target);
@@ -623,6 +623,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 const auto start = osKernelGetTickCount();
 
                 int16_t heater, liquid;
+
+                // Overheat causes instant fail
+                // Timer is still implemented but unused
                 auto status = commands::thermocouple::read(heater, liquid);
                 if (not defines::status::is_ok(status)) {
                     return defines::status::map_from(status);
@@ -654,26 +657,26 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 pushpull_time += osKernelGetTickCount() - start;
                 
                 if (heater >= overheat_temp) {
-                    overheating += osKernelGetTickCount() - start;
+                    overheat_time += osKernelGetTickCount() - start;
                 }
                 else {
-                    overheating = 0;
+                    overheat_time = 0;
                 }
 
                 if (heater < target - underheat_threshold) {
-                    underheating += osKernelGetTickCount() - start;
+                    underheat_time += osKernelGetTickCount() - start;
                 }
                 else {
-                    underheating = 0;
+                    underheat_time = 0;
                 }
 
-                if (overheating >= overheat_time) {
+                if (overheat_time >= overheat_timeout) {
                     set_warning(WarningLevel::High, Warning::High_Temp);
                     ui_warning(WarningLevel::High);
                     return Status::ERROR;
                 }
 
-                if (underheating >= underheat_time) {
+                if (underheat_time >= underheat_timeout) {
                     set_warning(WarningLevel::Normal, Warning::Low_Temp);
                 }
 
