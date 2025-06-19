@@ -92,7 +92,9 @@ FOR_ALL_THERMOCOUPLE_COMMANDS(DEFINE_SET_THREAD_FLAG)
 
 namespace commands::thermocouple {
 
-Status read(int16_t& heater, int16_t& liquid)
+bool overheat_trigger;
+
+Status read(int16_t& heater, int16_t& liquid, bool& overheated)
 {
     const auto params = std::make_tuple();
     ReturnValue<READ> return_value {};
@@ -103,6 +105,9 @@ Status read(int16_t& heater, int16_t& liquid)
     }
 
     const auto [status, heater_reading, liquid_reading] = return_value;
+
+    overheated = overheat_trigger;
+    overheat_trigger = false;
 
     if (!defines::status::is_ok(status)) {
         return status;
@@ -149,6 +154,7 @@ void Thread::target(SPI_HandleTypeDef* hspi, osMutexId_t spi_mutex_handle)
     const auto is_valid_reading = [](int16_t reading) {
         constexpr auto max_valid_reading = decltype(reading) { 110 };
         constexpr auto min_valid_reading = decltype(reading) { 0 };
+        if (reading > max_valid_reading) overheat_trigger = true;
         return (reading <= max_valid_reading) && (reading >= min_valid_reading);
     };
 

@@ -99,6 +99,8 @@ FOR_ALL_CYCLER_COMMANDS(DEFINE_SET_THREAD_FLAG)
 
 namespace commands::cycler {
 
+uint32_t cycles_run = 0;
+
 Status rehome(void)
 {
     const auto params = std::make_tuple();
@@ -532,6 +534,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
+        commands::cycler::cycles_run++;
+
         bool homed = config::get_homed();
         if (!homed) {
             auto status = rehome_system();
@@ -613,7 +617,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             uint32_t overheat_time = 0;
 
             const uint32_t underheat_timeout = 5 * 60 * 1000;
-            const int16_t underheat_threshold = 2;
+            const int16_t underheat_temp = 80;
             uint32_t underheat_time = 0;
 
             constexpr int16_t target = 36;
@@ -623,11 +627,17 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 const auto start = osKernelGetTickCount();
 
                 int16_t heater, liquid;
+                bool overheated = false;
 
                 // Overheat causes instant fail
                 // Timer is still implemented but unused
-                auto status = commands::thermocouple::read(heater, liquid);
+                auto status = commands::thermocouple::read(heater, liquid, overheated);
                 if (not defines::status::is_ok(status)) {
+                    if (overheated) {
+                        set_warning(WarningLevel::High, Warning::High_Temp);
+                        ui_warning(WarningLevel::High);
+                    }
+                    
                     return defines::status::map_from(status);
                 }
 
@@ -663,7 +673,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                     overheat_time = 0;
                 }
 
-                if (heater < target - underheat_threshold) {
+                if (heater < underheat_temp) {
                     underheat_time += osKernelGetTickCount() - start;
                 }
                 else {

@@ -25,7 +25,8 @@ BaseType_t run_read_thermocouple(
 
     int16_t heater;
     int16_t liquid;
-    auto status = ::commands::thermocouple::read(heater, liquid);
+    bool overheated;
+    auto status = ::commands::thermocouple::read(heater, liquid, overheated);
 
     helpers::BufferPrinter printer(write_buffer, write_buffer_len);
 

@@ -8,6 +8,17 @@ Menu main_menu_settings = {
 .down = nullptr,
 .callback = nullptr,
 };
+    Menu settings_cycles_run = {
+    .tag = 0,
+    .line1 = "                    ",
+    .line2 = "     Cycles Run     ",
+    .parent = &main_menu_settings,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = reset_cycles_run,
+    };
+    main_menu_settings.child = &settings_cycles_run;
 
     Menu settings_set_time = {
     .tag = 0,
@@ -19,7 +30,6 @@ Menu main_menu_settings = {
     .down = nullptr,
     .callback = edit_system_time,
     };
-    main_menu_settings.child = &settings_set_time;
 
     Menu settings_dispense_time = {
     .tag = 0,
@@ -65,12 +75,14 @@ Menu main_menu_settings = {
     .callback = exit_menu,
     };
 
-    settings_set_time.up = nullptr;
+    settings_cycles_run.up = nullptr;
+    settings_set_time.up = &settings_cycles_run;
     settings_dispense_time.up = &settings_set_time;
     settings_num_of_rinses.up = &settings_dispense_time;
     settings_version.up = &settings_num_of_rinses;
     settings_exit.up = &settings_version;
 
+    settings_cycles_run.down = &settings_set_time;
     settings_set_time.down = &settings_dispense_time;
     settings_dispense_time.down = &settings_num_of_rinses;
     settings_num_of_rinses.down = &settings_version;

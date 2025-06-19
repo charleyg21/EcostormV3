@@ -185,10 +185,10 @@ void Thread::target(void)
 
         constexpr int16_t max_heater_temperature = 90;
         constexpr int16_t min_heater_temperature = 80;
-        if (heater > max_heater_temperature or liquid > target) {
+        if (heater > max_heater_temperature) {
             turn_off();
         }
-        else if (heater < min_heater_temperature and liquid < target) {
+        else if (heater < min_heater_temperature) {
             turn_on();
         }
 

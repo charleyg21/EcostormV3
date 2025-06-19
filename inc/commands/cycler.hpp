@@ -33,6 +33,8 @@ namespace cycler {
 #undef DEFINE_ENUM
     };
 
+    extern uint32_t cycles_run;
+
     Status rehome(void);
     Status prime(void);
     Status cycle(void);

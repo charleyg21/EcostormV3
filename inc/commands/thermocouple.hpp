@@ -26,7 +26,7 @@ namespace thermocouple {
 #undef DEFINE_ENUM
     };
 
-    Status read(int16_t& heater, int16_t& liquid);
+    Status read(int16_t& heater, int16_t& liquid, bool& overheated);
 } // namespace adc
 
 template <> struct Signature<thermocouple::READ> {

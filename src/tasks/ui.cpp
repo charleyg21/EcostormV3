@@ -163,7 +163,7 @@ namespace warnings {
     }
 
     void _test_callback(TimerHandle_t timer) {
-        set_warning(WarningLevel::Critical, Warning::Overflow);
+        set_warning(WarningLevel::Normal, Warning::Low_Temp);
     }
 } // namespace warnings 
 
@@ -252,8 +252,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     commands::cycler::rehome();
 #endif
 
-    //TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
-    //xTimerStart(_test_timer, 0);
+    TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
+    xTimerStart(_test_timer, 0);
 
     const auto warning_flash = [&]() {
         LCD_BL.set();
@@ -774,6 +774,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto reset_cycles_run = [](const Menu* menu) {
+        commands::cycler::cycles_run = 0;
+        return nullptr;
+    };
+
     const auto reset_warning = [](const Menu* menu) {
         using namespace warnings;
 
@@ -915,6 +920,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             if (_is_warning(warnings, warning)) {
                 display.line1_puts("     CLEAR NOW      ");
             }
+        }
+
+        if (menu == &settings_cycles_run) {
+            display.line1_printf("         %d         ", commands::cycler::cycles_run);
         }
 
         display_mutex.release();
