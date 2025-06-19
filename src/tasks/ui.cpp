@@ -244,17 +244,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     display.line2_puts(VERSION_STRING);
     osDelay(5'000);
 
-#ifdef DEBUG
-    display.line1_puts("    Ecostorm  XL    ");
-    display.line2_puts("----FAKE HOMING-----");
-    osDelay(2'000);
-#else
-    commands::cycler::rehome();
-#endif
-
-    TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
-    xTimerStart(_test_timer, 0);
-
     const auto warning_flash = [&]() {
         LCD_BL.set();
         osDelay(125);
@@ -271,10 +260,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         using namespace warnings;
 
         uint8_t warnings = get_warnings();
-        WarningLevel warning_level = get_warning_level();
         
-        if (_is_any_warning(warnings) && warning_level == WarningLevel::None) {
-            display.line1_puts("!  PENDING ERRORS  !");
+        if (_is_any_warning(warnings)) {
+            display.line1_puts("!  PENDING ALARMS  !");
             
             for (int i = 0; i < 2; i++) {
                 display.line2_puts("                    ");
@@ -308,6 +296,17 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             }
         }
     }
+
+#ifdef DEBUG
+    display.line1_puts("    Ecostorm  XL    ");
+    display.line2_puts("----FAKE HOMING-----");
+    osDelay(2'000);
+#else
+    commands::cycler::rehome();
+#endif
+
+    //TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
+    //xTimerStart(_test_timer, 0);
 
     ///////////////////
     // Menu commands //
@@ -923,7 +922,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
 
         if (menu == &settings_cycles_run) {
-            display.line1_printf("         %d         ", commands::cycler::cycles_run);
+            if (commands::cycler::cycles_run > 0) {
+                display.line1_puts("     RESET NOW      ");
+            }
+
+            display.line2_printf(" # CYCLES RUN: %d   ", commands::cycler::cycles_run);
         }
 
         display_mutex.release();

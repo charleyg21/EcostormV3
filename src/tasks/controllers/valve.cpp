@@ -218,7 +218,7 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
 
     // This next section is a bit of a hack to fit in the analog hall effect into this system
     
-    // Get avareage of ADC signal
+    // Get average of ADC signal
     auto get_adc_average = [&](void) {
         float summation { 0.0 };
         for (int index = 0; index < NUM_AVG; index++)
@@ -262,12 +262,12 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
         // Changed to analog interface - JDL (11/1/2023)
         // stop_on_flag(ThreadFlag::VALVE_HOME_RISING);
         // Wait until next location
-        while (get_adc_average() < rising_edge_value);
+        while (!(*failed) && get_adc_average() < rising_edge_value);
   
         // Spin until we get flat area (low DVDT on neg side)
         bool at_location { false };
         float previous_value = get_adc_average();
-        while (at_location == false && !(*failed))
+        while (!(*failed) && at_location == false)
         {
             osDelay(1);
             float currentPos = get_adc_average();
