@@ -536,12 +536,17 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         commands::cycler::cycles_run++;
 
-        bool homed = config::get_homed();
+        /*bool homed = config::get_homed();
         if (!homed) {
             auto status = rehome_system();
             if (not defines::status::is_ok(status)) {
                 return defines::status::map_from(status);
             }
+        }*/
+
+        auto status = rehome_system();
+        if (not defines::status::is_ok(status)) {
+            return defines::status::map_from(status);
         }
 
         const auto pull_status = [&display]() {
