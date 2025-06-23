@@ -220,6 +220,12 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
     
     // Get average of ADC signal
     auto get_adc_average = [&](void) {
+        ADC_ChannelConfTypeDef config = {};
+        config.Channel = ADC_CHANNEL_2;
+        config.Rank = ADC_REGULAR_RANK_1;
+        config.SamplingTime = ADC_SAMPLINGTIME_COMMON_1;
+        HAL_ADC_ConfigChannel(&hadc1, &config);
+
         float summation { 0.0 };
         for (int index = 0; index < NUM_AVG; index++)
         {

@@ -48,7 +48,7 @@ float read_vbat() {
     ADC_ChannelConfTypeDef config = {};
     config.Channel = ADC_CHANNEL_VBAT;
     config.Rank = ADC_REGULAR_RANK_1;
-    config.SamplingTime = ADC_SAMPLETIME_160CYCLES_5;
+    config.SamplingTime = ADC_SAMPLINGTIME_COMMON_1;
 
     if (HAL_ADC_ConfigChannel(&hadc1, &config) != HAL_OK) {
         clear_vbaten(&hadc1);
