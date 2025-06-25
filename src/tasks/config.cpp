@@ -121,6 +121,7 @@ FOR_ALL_CONFIG_COMMANDS(DEFINE_SET_THREAD_FLAG)
 namespace commands::config {
 
 bool homed = false;
+bool cycling = false;
 
 Status set_time(uint8_t hours, uint8_t minutes)
 {
@@ -297,6 +298,20 @@ bool get_homed(void) {
     return homed;
 }
 
+void set_cycling(bool cycling) {
+    const auto params = std::make_tuple(cycling);
+    ReturnValue<SET_CYCLING> return_value {};
+    const auto send_status = send_and_block<SET_CYCLING>(params, return_value);
+}
+
+bool get_cycling(void) {
+    const auto params = std::make_tuple();
+    ReturnValue<GET_CYCLING> return_value {};
+    const auto send_status = send_and_block<GET_CYCLING>(params, return_value);
+    const auto [cycling] = return_value;
+    return cycling;
+}
+
 } // namespace commands::config
 
 namespace warnings {
@@ -453,6 +468,8 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         WarningLevel logged_level = _warning_level_from_warnings(warnings);
         if (level == WarningLevel::Critical 
                 || logged_level == WarningLevel::Critical) return;
+        
+        if (commands::config::get_cycling()) return;
 
         THREAD.set_flag(ThreadFlag::PRESET); 
     };
@@ -578,6 +595,18 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
     const auto handle_get_homed
             = [](Signature<GET_HOMED>::Parameters params) {
         return Signature<GET_HOMED>::ReturnValue { commands::config::homed };
+    };
+
+    const auto handle_set_cycling
+            = [](Signature<SET_CYCLING>::Parameters params) {
+        const auto [cycling] = params;
+        commands::config::cycling = cycling;
+        return Signature<SET_CYCLING>::ReturnValue {};
+    };
+
+    const auto handle_get_cycling
+            = [](Signature<GET_CYCLING>::Parameters params) {
+        return Signature<GET_CYCLING>::ReturnValue { commands::config::cycling };
     };
 
     const auto handle_preset = []() {
@@ -733,6 +762,16 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_HOMED: {
                 handle_queue<GET_HOMED>(
                     GET_HOMED_QUEUE, handle_get_homed);
+                break;
+            }
+            case ThreadFlag::SET_CYCLING: {
+                handle_queue<SET_CYCLING>(
+                    SET_CYCLING_QUEUE, handle_set_cycling);
+                break;
+            }
+            case ThreadFlag::GET_CYCLING: {
+                handle_queue<GET_CYCLING>(
+                    GET_CYCLING_QUEUE, handle_get_cycling);
                 break;
             }
             case ThreadFlag::SET_WARNING: {

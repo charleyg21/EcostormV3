@@ -536,18 +536,18 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         commands::cycler::cycles_run++;
 
-        /*bool homed = config::get_homed();
+        bool homed = config::get_homed();
         if (!homed) {
             auto status = rehome_system();
             if (not defines::status::is_ok(status)) {
                 return defines::status::map_from(status);
             }
-        }*/
+        }
 
-        auto status = rehome_system();
+        /*auto status = rehome_system();
         if (not defines::status::is_ok(status)) {
             return defines::status::map_from(status);
-        }
+        }*/
 
         const auto pull_status = [&display]() {
             display.line1_puts("       DOSING       ");
@@ -814,10 +814,13 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     };
 
     const auto handle_cycle = [&cycle](Signature<CYCLE>::Parameters params) {
+        commands::config::set_cycling(true);
         ui::start_holding_awake();
         const auto status = cycle();
         ui::end_holding_awake();
         commands::config::update_vbat();
+        ui::resume_menu();
+        commands::config::set_cycling(false);
         return Signature<CYCLE>::ReturnValue { status };
     };
 

@@ -145,6 +145,10 @@ namespace ui {
         awake = true;
         hold_awake = false;
     }
+
+    void resume_menu() {
+        THREAD.set_flag(::ThreadFlag::TIMEOUT);
+    }
 }
 
 namespace warnings {

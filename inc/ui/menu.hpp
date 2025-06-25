@@ -18,6 +18,7 @@ namespace ui {
  */
 void start_holding_awake();
 void end_holding_awake();
+void resume_menu();
 
 /**
  * Model a node within a menu hierarchy.

@@ -37,6 +37,8 @@
     FUNC(GET_VBAT)                                                                     \
     FUNC(SET_HOMED)                                                                    \
     FUNC(GET_HOMED)                                                                    \
+    FUNC(SET_CYCLING)                                                                  \
+    FUNC(GET_CYCLING)                                                                  \
     FUNC(SET_WARNING)                                                                  \
     FUNC(GET_WARNINGS)                                                                 \
     FUNC(GET_ACTIVE_WARNING)                                                           \
@@ -78,6 +80,9 @@ namespace config {
 
     void set_homed(bool homed);
     bool get_homed(void);
+
+    void set_cycling(bool cycling);
+    bool get_cycling(void);
 } // namespace config
 
 template <> struct Signature<config::SET_TIME> {
@@ -166,6 +171,16 @@ template <> struct Signature<config::SET_HOMED> {
 };
 
 template <> struct Signature<config::GET_HOMED> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<bool>;
+};
+
+template <> struct Signature<config::SET_CYCLING> {
+    using Parameters = std::tuple<bool>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_CYCLING> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<bool>;
 };
