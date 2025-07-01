@@ -501,8 +501,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
         osDelay(3'000);
 
-        // For Ecostorm XL, open the valve for set amount of time
-        // based on number of rinses requested
+        // Prime runs a single rinse
         {
             const auto [get_status, num_rinses] = commands::config::get_num_rinses();
             if (not defines::status::is_ok(get_status)) {
@@ -515,12 +514,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             // Enable flush solenoid
             drivers::gpio::pins::SOL_VALVE.set();
 
-            // Delay 90 sec for every rinse specified
-            for (int index = 0; index < num_rinses; index++) {
-                display.line2_printf(
-                    "         %1d/%1d         ", index + 1, num_rinses);
-                osDelay(90'000);
-            }
+            // Delay 90 sec
+            osDelay(90'000);
 
             // Disable flush solenoid
             drivers::gpio::pins::SOL_VALVE.reset();
@@ -647,7 +642,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
                 const uint32_t minutes = total_time / (60 * 1'000);
                 display.line1_puts("     ACTIVATING     ");
-                display.line2_printf("H:% 3dC         M:% 3d", heater, minutes);
+                display.line2_printf("H: %3dC        M: %2d", heater, minutes);
 
                 // If heater on then timeout to push/pull is 30 sec, ekse 5 min
                 if (pushpull_time >= pushpull_timeout) {
