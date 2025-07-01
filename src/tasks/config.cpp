@@ -70,7 +70,7 @@ struct Config {
     uint32_t num_cycles;
     uint16_t dispense_time[5];
     uint8_t warnings;
-    uint8_t unused;
+    uint8_t cycles_run;
 };
 
 static_assert(
@@ -266,6 +266,24 @@ std::tuple<Status, bool> get_configured(void)
     const auto status = defines::status::map_from(send_status);
     const auto [configured] = return_value;
     return std::make_tuple(status, configured);
+}
+
+Status set_cycles_run(uint8_t cycles_run)
+{
+    const auto params = std::make_tuple(cycles_run);
+    ReturnValue<SET_CYCLES_RUN> return_value {};
+    const auto send_status = send_and_block<SET_CYCLES_RUN>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, uint8_t> get_cycles_run(void)
+{
+    const auto params = std::make_tuple();
+    ReturnValue<GET_CYCLES_RUN> return_value {};
+    const auto send_status = send_and_block<GET_CYCLES_RUN>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [cycles_run] = return_value;
+    return std::make_tuple(status, cycles_run);
 }
 
 void update_vbat(void)
@@ -609,6 +627,20 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         return Signature<GET_CYCLING>::ReturnValue { commands::config::cycling };
     };
 
+    const auto handle_set_cycles_run
+            = [&config, &write_config](Signature<SET_CYCLES_RUN>::Parameters params) {
+        const auto [cycles_run] = params;
+        config.as_struct.cycles_run = cycles_run;
+        write_config(config.as_words);
+        return Signature<SET_CYCLES_RUN>::ReturnValue {};
+    };
+
+    const auto handle_get_cycles_run
+            = [&config](Signature<GET_CYCLES_RUN>::Parameters params) {
+        const auto cycles_run = config.as_struct.cycles_run;
+        return Signature<GET_CYCLES_RUN>::ReturnValue { cycles_run };
+    };
+
     const auto handle_preset = []() {
         constexpr auto CYCLE = commands::cycler::CYCLE;
         using Signature = commands::Signature<CYCLE>;
@@ -772,6 +804,16 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_CYCLING: {
                 handle_queue<GET_CYCLING>(
                     GET_CYCLING_QUEUE, handle_get_cycling);
+                break;
+            }
+            case ThreadFlag::SET_CYCLES_RUN: {
+                handle_queue<SET_CYCLES_RUN>(
+                    SET_CYCLES_RUN_QUEUE, handle_set_cycles_run);
+                break;
+            }
+            case ThreadFlag::GET_CYCLES_RUN: {
+                handle_queue<GET_CYCLES_RUN>(
+                    GET_CYCLES_RUN_QUEUE, handle_get_cycles_run);
                 break;
             }
             case ThreadFlag::SET_WARNING: {

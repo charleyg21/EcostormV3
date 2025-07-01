@@ -39,6 +39,8 @@
     FUNC(GET_HOMED)                                                                    \
     FUNC(SET_CYCLING)                                                                  \
     FUNC(GET_CYCLING)                                                                  \
+    FUNC(SET_CYCLES_RUN)                                                               \
+    FUNC(GET_CYCLES_RUN)                                                               \
     FUNC(SET_WARNING)                                                                  \
     FUNC(GET_WARNINGS)                                                                 \
     FUNC(GET_ACTIVE_WARNING)                                                           \
@@ -74,6 +76,9 @@ namespace config {
 
     Status set_configured(bool configured);
     std::tuple<Status, bool> get_configured(void);
+
+    Status set_cycles_run(uint8_t cycles_run);
+    std::tuple<Status, uint8_t> get_cycles_run(void);
     
     void update_vbat(void);
     float get_vbat(void);
@@ -183,6 +188,16 @@ template <> struct Signature<config::SET_CYCLING> {
 template <> struct Signature<config::GET_CYCLING> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<bool>;
+};
+
+template <> struct Signature<config::SET_CYCLES_RUN> {
+    using Parameters = std::tuple<uint8_t>;
+    using ReturnValue = std::tuple<>;
+};
+
+template <> struct Signature<config::GET_CYCLES_RUN> {
+    using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<uint8_t>;
 };
 
 template <> struct Signature<config::SET_WARNING> {

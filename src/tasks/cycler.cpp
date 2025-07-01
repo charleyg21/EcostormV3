@@ -99,8 +99,6 @@ FOR_ALL_CYCLER_COMMANDS(DEFINE_SET_THREAD_FLAG)
 
 namespace commands::cycler {
 
-uint32_t cycles_run = 0;
-
 Status rehome(void)
 {
     const auto params = std::make_tuple();
@@ -534,7 +532,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
-        commands::cycler::cycles_run++;
+        const auto [_, cycles_run] = commands::config::get_cycles_run();
+        commands::config::set_cycles_run(cycles_run + 1);
 
         bool homed = config::get_homed();
         if (!homed) {

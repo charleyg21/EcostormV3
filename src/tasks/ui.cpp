@@ -778,7 +778,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     };
 
     const auto reset_cycles_run = [](const Menu* menu) {
-        commands::cycler::cycles_run = 0;
+        commands::config::set_cycles_run(0);
         return nullptr;
     };
 
@@ -926,11 +926,13 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
 
         if (menu == &settings_cycles_run) {
-            if (commands::cycler::cycles_run > 0) {
+            const auto [_, cycles_run] = commands::config::get_cycles_run();
+
+            if (cycles_run > 0) {
                 display.line1_puts("     RESET NOW      ");
             }
 
-            display.line2_printf(" # CYCLES RUN: %d   ", commands::cycler::cycles_run);
+            display.line2_printf(" # CYCLES RUN: %d   ", cycles_run);
         }
 
         display_mutex.release();
