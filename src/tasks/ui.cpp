@@ -26,7 +26,7 @@
 #include "helpers/cmsis_os.hpp"
 
 #include "ui/menu.hpp"
-#include "ui/hidden.hpp"
+#include "ui/hidden_code.hpp"
 
 /////////////////////////
 // Thread event flags. //
@@ -895,7 +895,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     }
 
     // hidden menu
-    #include "ui/hidden_menu_code.inc"
+    #include "ui/hidden_code_items.inc"
+
+    const Code* hidden_code_state = &hidden_menu_code[0];
 
     // clang-format off
     #include "ui/menu_items.inc"
@@ -951,16 +953,16 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         
         switch (flag) {
         case ThreadFlag::CRITICAL_WARNING:
-            ui::start_holding_awake();
+            start_holding_awake();
             handle_critical_warning();
             break;
         case ThreadFlag::HIGH_WARNING:
             handle_high_warning();
             break;
         case ThreadFlag::BATTERY_WARNING:
-            ui::start_holding_awake();
+            start_holding_awake();
             handle_battery_warning();
-            ui::end_holding_awake();
+            end_holding_awake();
             break;
         case ThreadFlag::MOVE_UP:
             if (awake && !hold_awake) {
@@ -972,6 +974,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             if (!hold_awake) xTimerReset(_sleep_timer, 0);
 
+            hidden_code_state = hidden_code_state->advance(ui::Input::UP);
+
             break;
         case ThreadFlag::MOVE_DOWN:
             if (awake && !hold_awake) {
@@ -982,6 +986,15 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             }
 
             if (!hold_awake) xTimerReset(_sleep_timer, 0);
+
+            hidden_code_state = hidden_code_state->advance(ui::Input::DOWN);
+            if (hidden_code_state == nullptr) {
+                display.line1_puts("    HIDDEN MENU    ");
+                display.line2_puts("                   ");
+                osDelay(1000);
+                menu = hidden_menu;
+                hidden_code_state = &hidden_menu_code[0];
+            }
 
             break;
         case ThreadFlag::SELECT:

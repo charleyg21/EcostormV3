@@ -12,12 +12,13 @@
 
 namespace ui {
 
+/**
+ * Possible inputs to advance towards the hidden menu
+ */
 enum class Input {
     UP,
     DOWN
 };
-
-extern std::function<const void()> success;
 
 /**
  * A node for the hidden menu code
@@ -32,18 +33,17 @@ struct Code {
     /**
      * The next node to advance to if the input matches
      */
-    Code* next;
+    const Code* next;
 
     /**
      * The fail node to advance to if the input does not match
      */
-    Code* fail;
+    const Code* fail;
 
     /**
      * Advance the node
      */
-    const Code* advance(Input input) {
-        if (next == nullptr) success();
+    const Code* advance(Input input) const {
         return (input == match) ? next : fail;
     }
 };

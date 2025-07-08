@@ -350,22 +350,22 @@ Menu hidden_menu_cycle_mode = {
 .tag = 0,
 .line1 = "       SELECT       ",
 .line2 = "     Cycle Mode     ",
-.parent = nullptr,
+.parent = &main_menu_settings,
 .child = nullptr,
 .up = nullptr,
 .down = nullptr,
-.callback = nullptr,
+.callback = nullptr
 };
 
 Menu hidden_menu_cycle_number = {
 .tag = 0,
 .line1 = "       SELECT       ",
 .line2 = "    # of Cycles     ",
-.parent = nullptr,
+.parent = &main_menu_settings,
 .child = nullptr,
 .up = nullptr,
 .down = nullptr,
-.callback = nullptr,
+.callback = nullptr
 };
 
 Menu hidden_menu_exit = {
@@ -376,7 +376,16 @@ Menu hidden_menu_exit = {
 .child = nullptr,
 .up = nullptr,
 .down = nullptr,
-.callback = exit_menu,
+.callback = exit_menu
 };
 
+hidden_menu_cycle_mode.up = nullptr;
+hidden_menu_cycle_number.up = &hidden_menu_cycle_mode;
+hidden_menu_exit.up = &hidden_menu_cycle_number;
+
+hidden_menu_cycle_mode.down = &hidden_menu_cycle_number;
+hidden_menu_cycle_number.down = &hidden_menu_exit;
+hidden_menu_exit.down = nullptr;
+
 const Menu* main_menu = &main_menu_settings;
+const Menu* hidden_menu = &hidden_menu_cycle_mode;
