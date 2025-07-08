@@ -64,8 +64,14 @@ void Error_Handler(void);
 #ifdef DEBUG
 #define VERSION_STRING "      v.DEBUG       "
 #else
-#define VERSION_STRING "  v.TEST 1 7/1/25   " //"    v2.0.5b         "
+#define VERSION_STRING "  v.TEST 3 7/3/25   " //"    v2.0.5b         "
 #endif
+
+// Uncomment for production
+#define PROD
+
+// Uncomment for QC
+//#define QC
 
 #define LCD_RESET_Pin GPIO_PIN_11
 #define LCD_RESET_GPIO_Port GPIOC

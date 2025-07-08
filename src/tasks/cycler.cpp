@@ -346,6 +346,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto manual_rinse = [&display](void) {
         using namespace commands;
 
+        auto status = valve::move_to(valve::Position::HOME);
+        if (not defines::status::is_ok(status)) {
+            return defines::status::map_from(status);
+        }
+
         display.line1_puts("      RINSING       ");
         display.line2_puts("                    ");
 

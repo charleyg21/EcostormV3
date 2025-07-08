@@ -210,15 +210,26 @@ Menu main_menu_manual_mode = {
     manual_mode_rotary_valve_and_syringe.up = nullptr;
     manual_mode_flush.up = &manual_mode_rotary_valve_and_syringe;
     manual_mode_rehome.up = &manual_mode_flush;
-    manual_mode_run_single_cycle.up = &manual_mode_rehome;
-    manual_mode_run_non_stop.up = &manual_mode_run_single_cycle;
-    manual_mode_exit.up = &manual_mode_run_non_stop;
+
+    #ifdef QC
+        manual_mode_run_single_cycle.up = &manual_mode_rehome;
+        manual_mode_run_non_stop.up = &manual_mode_run_single_cycle;
+        manual_mode_exit.up = &manual_mode_run_non_stop;
+    #else
+        manual_mode_exit.up = &manual_mode_rehome;
+    #endif
 
     manual_mode_rotary_valve_and_syringe.down = &manual_mode_flush;
     manual_mode_flush.down = &manual_mode_rehome;
-    manual_mode_rehome.down = &manual_mode_run_single_cycle;
-    manual_mode_run_single_cycle.down = &manual_mode_run_non_stop;
-    manual_mode_run_non_stop.down = &manual_mode_exit;
+    
+    #ifdef QC
+        manual_mode_rehome.down = &manual_mode_run_single_cycle;
+        manual_mode_run_single_cycle.down = &manual_mode_run_non_stop;
+        manual_mode_run_non_stop.down = &manual_mode_exit;
+    #else
+        manual_mode_rehome.down = &manual_mode_exit;
+    #endif
+    
     manual_mode_exit.down = nullptr;
 
 Menu main_menu_errors = {
@@ -334,5 +345,38 @@ main_menu_settings.down = &main_menu_first_time;
 main_menu_first_time.down = &main_menu_manual_mode;
 main_menu_manual_mode.down = &main_menu_errors;
 main_menu_errors.down = nullptr;
+
+Menu hidden_menu_cycle_mode = {
+.tag = 0,
+.line1 = "       SELECT       ",
+.line2 = "     Cycle Mode     ",
+.parent = nullptr,
+.child = nullptr,
+.up = nullptr,
+.down = nullptr,
+.callback = nullptr,
+};
+
+Menu hidden_menu_cycle_number = {
+.tag = 0,
+.line1 = "       SELECT       ",
+.line2 = "    # of Cycles     ",
+.parent = nullptr,
+.child = nullptr,
+.up = nullptr,
+.down = nullptr,
+.callback = nullptr,
+};
+
+Menu hidden_menu_exit = {
+.tag = 0,
+.line1 = "                    ",
+.line2 = "            EXIT?   ",
+.parent = &main_menu_settings,
+.child = nullptr,
+.up = nullptr,
+.down = nullptr,
+.callback = exit_menu,
+};
 
 const Menu* main_menu = &main_menu_settings;

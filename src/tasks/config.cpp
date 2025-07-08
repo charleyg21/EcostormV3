@@ -478,19 +478,21 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
         }
     };
 
-    hrtc->AlarmAEventCallback = [](RTC_HandleTypeDef* hrtc) {
-        using namespace warnings;
+    #ifdef PROD
+        hrtc->AlarmAEventCallback = [](RTC_HandleTypeDef* hrtc) {
+            using namespace warnings;
 
-        WarningLevel level = get_warning_level();
-        uint8_t warnings = get_warnings();
-        WarningLevel logged_level = _warning_level_from_warnings(warnings);
-        if (level == WarningLevel::Critical 
-                || logged_level == WarningLevel::Critical) return;
-        
-        if (commands::config::get_cycling()) return;
+            WarningLevel level = get_warning_level();
+            uint8_t warnings = get_warnings();
+            WarningLevel logged_level = _warning_level_from_warnings(warnings);
+            if (level == WarningLevel::Critical 
+                    || logged_level == WarningLevel::Critical) return;
+            
+            if (commands::config::get_cycling()) return;
 
-        THREAD.set_flag(ThreadFlag::PRESET); 
-    };
+            THREAD.set_flag(ThreadFlag::PRESET); 
+        };
+    #endif
 
     using namespace commands;
     using namespace commands::config;

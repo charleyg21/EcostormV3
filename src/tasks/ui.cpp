@@ -26,6 +26,7 @@
 #include "helpers/cmsis_os.hpp"
 
 #include "ui/menu.hpp"
+#include "ui/hidden.hpp"
 
 /////////////////////////
 // Thread event flags. //
@@ -892,6 +893,9 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             }
         }
     }
+
+    // hidden menu
+    #include "ui/hidden_menu_code.inc"
 
     // clang-format off
     #include "ui/menu_items.inc"
