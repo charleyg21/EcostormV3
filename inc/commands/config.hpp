@@ -27,8 +27,6 @@
     FUNC(GET_NUM_RINSES)                                                               \
     FUNC(SET_NUM_CYCLES)                                                               \
     FUNC(GET_NUM_CYCLES)                                                               \
-    FUNC(SET_NUM_SER_CYCLES)                                                           \
-    FUNC(GET_NUM_SER_CYCLES)                                                           \
     FUNC(SET_DISPENSE_TIME)                                                            \
     FUNC(GET_DISPENSE_TIME)                                                            \
     FUNC(SET_CONFIGURED)                                                               \
@@ -41,6 +39,8 @@
     FUNC(GET_CYCLING)                                                                  \
     FUNC(SET_CYCLES_RUN)                                                               \
     FUNC(GET_CYCLES_RUN)                                                               \
+    FUNC(CYCLE_MODE)                                                                   \
+    FUNC(CYCLE_COUNT)                                                                  \
     FUNC(SET_WARNING)                                                                  \
     FUNC(GET_WARNINGS)                                                                 \
     FUNC(GET_ACTIVE_WARNING)                                                           \
@@ -68,9 +68,6 @@ namespace config {
     Status set_num_cycles(uint32_t num_cycles);
     std::tuple<Status, uint32_t> get_num_cycles(void);
 
-    Status set_num_service_cycles(uint8_t num_service_cycles);
-    std::tuple<Status, uint8_t> get_num_service_cycles(void);
-
     Status set_dispense_time(uint8_t index, uint16_t dispense_time);
     std::tuple<Status, uint16_t> get_dispense_time(uint8_t index);
 
@@ -79,6 +76,12 @@ namespace config {
 
     Status set_cycles_run(uint8_t cycles_run);
     std::tuple<Status, uint8_t> get_cycles_run(void);
+
+    Status set_cycle_mode(uint8_t mode);
+    std::tuple<Status, uint8_t> get_cycle_mode(void);
+
+    Status set_cycle_count(uint8_t count);
+    std::tuple<Status, uint8_t> get_cycle_count(void);
     
     void update_vbat(void);
     float get_vbat(void);
@@ -126,16 +129,6 @@ template <> struct Signature<config::SET_NUM_CYCLES> {
 };
 
 template <> struct Signature<config::GET_NUM_CYCLES> {
-    using Parameters = std::tuple<>;
-    using ReturnValue = std::tuple<uint8_t>;
-};
-
-template <> struct Signature<config::SET_NUM_SER_CYCLES> {
-    using Parameters = std::tuple<uint8_t>;
-    using ReturnValue = std::tuple<>;
-};
-
-template <> struct Signature<config::GET_NUM_SER_CYCLES> {
     using Parameters = std::tuple<>;
     using ReturnValue = std::tuple<uint8_t>;
 };
@@ -197,6 +190,16 @@ template <> struct Signature<config::SET_CYCLES_RUN> {
 
 template <> struct Signature<config::GET_CYCLES_RUN> {
     using Parameters = std::tuple<>;
+    using ReturnValue = std::tuple<uint8_t>;
+};
+
+template <> struct Signature<config::CYCLE_MODE> {
+    using Parameters = std::tuple<uint8_t>;
+    using ReturnValue = std::tuple<uint8_t>;
+};
+
+template <> struct Signature<config::CYCLE_COUNT> {
+    using Parameters = std::tuple<uint8_t>;
     using ReturnValue = std::tuple<uint8_t>;
 };
 

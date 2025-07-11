@@ -67,6 +67,7 @@ public:
 struct Config {
     bool configured;
     uint8_t num_rinses;
+    uint8_t mode_settings;
     uint32_t num_cycles;
     uint16_t dispense_time[5];
     uint8_t warnings;
@@ -232,24 +233,6 @@ std::tuple<Status, uint32_t> get_num_cycles(void)
     return std::make_tuple(status, num_cycles);
 }
 
-Status set_num_service_cycles(uint8_t num_service_cycles)
-{
-    const auto params = std::make_tuple(num_service_cycles);
-    ReturnValue<SET_NUM_SER_CYCLES> return_value {};
-    const auto send_status = send_and_block<SET_NUM_SER_CYCLES>(params, return_value);
-    return defines::status::map_from(send_status);
-}
-
-std::tuple<Status, uint8_t> get_num_service_cycles(void)
-{
-    const auto params = std::make_tuple();
-    ReturnValue<GET_NUM_SER_CYCLES> return_value {};
-    const auto send_status = send_and_block<GET_NUM_SER_CYCLES>(params, return_value);
-    const auto status = defines::status::map_from(send_status);
-    const auto [num_service_cycles] = return_value;
-    return std::make_tuple(status, num_service_cycles);
-}
-
 Status set_configured(bool configured)
 {
     const auto params = std::make_tuple(configured);
@@ -284,6 +267,42 @@ std::tuple<Status, uint8_t> get_cycles_run(void)
     const auto status = defines::status::map_from(send_status);
     const auto [cycles_run] = return_value;
     return std::make_tuple(status, cycles_run);
+}
+
+Status set_cycle_mode(uint8_t mode)
+{
+    const auto params = std::make_tuple(mode);
+    ReturnValue<CYCLE_MODE> return_value {};
+    const auto send_status = send_and_block<CYCLE_MODE>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, uint8_t> get_cycle_mode(void)
+{
+    const auto params = std::make_tuple(255);
+    ReturnValue<CYCLE_MODE> return_value {};
+    const auto send_status = send_and_block<CYCLE_MODE>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [mode] = return_value;
+    return std::make_tuple(status, mode);
+}
+
+Status set_cycle_count(uint8_t count)
+{
+    const auto params = std::make_tuple(count);
+    ReturnValue<CYCLE_COUNT> return_value {};
+    const auto send_status = send_and_block<CYCLE_COUNT>(params, return_value);
+    return defines::status::map_from(send_status);
+}
+
+std::tuple<Status, uint8_t> get_cycle_count(void)
+{
+    const auto params = std::make_tuple(255);
+    ReturnValue<CYCLE_COUNT> return_value {};
+    const auto send_status = send_and_block<CYCLE_COUNT>(params, return_value);
+    const auto status = defines::status::map_from(send_status);
+    const auto [count] = return_value;
+    return std::make_tuple(status, count);
 }
 
 void update_vbat(void)
@@ -566,20 +585,6 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
               return Signature<GET_NUM_CYCLES>::ReturnValue { num_cycles };
           };
 
-    const auto handle_set_num_service_cycles
-        = [&config, &write_config](Signature<SET_NUM_SER_CYCLES>::Parameters params) {
-              /*const auto [num_service_cycles] = params;
-              config.as_struct.num_service_cycles = num_service_cycles;
-              write_config(config.as_words);*/
-              return Signature<SET_NUM_SER_CYCLES>::ReturnValue {};
-          };
-
-    const auto handle_get_num_service_cycles
-        = [&config](Signature<GET_NUM_SER_CYCLES>::Parameters params) {
-              //const auto num_service_cycles = config.as_struct.num_service_cycles;
-              return Signature<GET_NUM_SER_CYCLES>::ReturnValue { 0 };
-          };
-
     const auto handle_set_configured
         = [&config, &write_config](Signature<SET_NUM_RINSES>::Parameters params) {
               const auto [configured] = params;
@@ -641,6 +646,40 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             = [&config](Signature<GET_CYCLES_RUN>::Parameters params) {
         const auto cycles_run = config.as_struct.cycles_run;
         return Signature<GET_CYCLES_RUN>::ReturnValue { cycles_run };
+    };
+
+    const auto handle_cycle_mode
+            = [&config, &write_config](Signature<CYCLE_MODE>::Parameters params) {
+        const auto [new_mode] = params;
+
+        if (new_mode != 255) {
+            uint8_t new_mode_settings = config.as_struct.mode_settings;
+            new_mode_settings = (new_mode_settings & ~0x3) | (new_mode & 0x3);
+            config.as_struct.mode_settings = new_mode_settings;
+            write_config(config.as_words);
+        }
+
+        const auto mode_settings = config.as_struct.mode_settings;
+        uint8_t cycle_mode = mode_settings & 0x3;
+
+        return Signature<CYCLE_MODE>::ReturnValue { cycle_mode };
+    };
+
+    const auto handle_cycle_count
+            = [&config, &write_config](Signature<CYCLE_COUNT>::Parameters params) {
+        const auto [new_count] = params;
+
+        if (new_count != 255) {
+            uint8_t new_mode_settings = config.as_struct.mode_settings;
+            new_mode_settings = (new_count << 2) | (new_mode_settings & 0x3);
+            config.as_struct.mode_settings = new_mode_settings;
+            write_config(config.as_words);
+        }
+
+        const auto mode_settings = config.as_struct.mode_settings;
+        uint8_t cycle_count = mode_settings >> 2;
+
+        return Signature<CYCLE_COUNT>::ReturnValue { cycle_count };
     };
 
     const auto handle_preset = []() {
@@ -758,16 +797,6 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
                     GET_NUM_CYCLES_QUEUE, handle_get_num_cycles);
                 break;
             }
-            case ThreadFlag::SET_NUM_SER_CYCLES: {
-                handle_queue<SET_NUM_SER_CYCLES>(
-                    SET_NUM_SER_CYCLES_QUEUE, handle_set_num_service_cycles);
-                break;
-            }
-            case ThreadFlag::GET_NUM_SER_CYCLES: {
-                handle_queue<GET_NUM_SER_CYCLES>(
-                    GET_NUM_SER_CYCLES_QUEUE, handle_get_num_service_cycles);
-                break;
-            }
             case ThreadFlag::SET_CONFIGURED: {
                 handle_queue<SET_CONFIGURED>(
                     SET_CONFIGURED_QUEUE, handle_set_configured);
@@ -816,6 +845,16 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
             case ThreadFlag::GET_CYCLES_RUN: {
                 handle_queue<GET_CYCLES_RUN>(
                     GET_CYCLES_RUN_QUEUE, handle_get_cycles_run);
+                break;
+            }
+            case ThreadFlag::CYCLE_MODE: {
+                handle_queue<CYCLE_MODE>(
+                    CYCLE_MODE_QUEUE, handle_cycle_mode);
+                break;
+            }
+            case ThreadFlag::CYCLE_COUNT: {
+                handle_queue<CYCLE_COUNT>(
+                    CYCLE_COUNT_QUEUE, handle_cycle_count);
                 break;
             }
             case ThreadFlag::SET_WARNING: {

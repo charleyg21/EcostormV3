@@ -494,70 +494,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
-    const auto edit_num_service_cycles
-        = [this, &display, &display_mutex](const Menu* menu) {
-              int num_service_cycles = 90; // NOTE: client requested all be set to 90,
-                                           // although why do any of this?
-
-              {
-                  const auto [status, num_service_cycle_]
-                      = commands::config::get_num_service_cycles();
-                  if (not defines::status::is_ok(status)) {
-                      display.line1_puts("       ERROR        ");
-                      display.line2_puts("  READING # SER CYC ");
-                      osDelay(3'000);
-                      return nullptr;
-                  }
-                  num_service_cycles = num_service_cycle_;
-              }
-
-              bool finished = false;
-              while (not finished) {
-                  display_mutex.acquire(osWaitForever);
-                  display.clear();
-                  display.line1_puts("                    ");
-                  display.line2_printf("         %d         ", num_service_cycles);
-                  display_mutex.release();
-
-                  const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
-                  auto iterable = _iterate_flags(flags);
-                  if (iterable.begin() == iterable.end()) {
-                      continue;
-                  }
-
-                  const auto flag = *iterable.begin();
-                  switch (flag) {
-                  case ThreadFlag::MOVE_UP:
-                      num_service_cycles = 90;
-                      break;
-                  case ThreadFlag::MOVE_DOWN:
-                      num_service_cycles = 90;
-                      break;
-                  case ThreadFlag::SELECT:
-                      finished = true;
-                      break;
-                  case ThreadFlag::TIMEOUT:
-                  case ThreadFlag::UNKNOWN:
-                      num_service_cycles = 90;
-                      break;
-                  }
-              }
-
-              {
-                  const auto status
-                      = commands::config::set_num_service_cycles(num_service_cycles);
-                  display.line1_puts(" EDIT # SERV CYCLES ");
-                  if (defines::status::is_ok(status)) {
-                      display.line2_puts("     SUCCESSFUL     ");
-                  } else {
-                      display.line2_puts("       FAILED       ");
-                  }
-                  osDelay(3'000);
-              }
-
-              return nullptr;
-    };
-
     const auto edit_dispense_time = [this, &display, &display_mutex](const Menu* menu) {
         int hours = 0;
         int minutes = 0;
@@ -783,6 +719,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto set_cycle_mode = [](const Menu* menu) {
+        commands::config::set_cycle_mode(menu->tag);
+        return nullptr;
+    };
+
     const auto reset_warning = [](const Menu* menu) {
         using namespace warnings;
 
@@ -867,6 +808,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             // Set dispense time to 1 am (i.e. 60 minutes after midnight)
             commands::config::set_dispense_time(0, 60);
 
+            // Set cycle config to default
+            commands::config::set_cycle_mode(0);
+            commands::config::set_cycle_count(1);
+
             // 90-day service cycle
             //commands::config::set_num_service_cycles(90);
 
@@ -940,6 +885,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             display.line2_printf(" # CYCLES RUN: %d   ", cycles_run);
         }
+
+        /*if (menu->parent == &hidden_menu_cycle_mode && menu != &hidden_menu_cycle_exit) {
+            const auto [_, cycle_mode] = commands::config::get_cycle_mode();
+
+            if (cycle_mode == menu->tag) {
+                display.line1_puts("       ACTIVE       ");
+            }
+        }*/
 
         display_mutex.release();
 

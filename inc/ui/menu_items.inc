@@ -357,6 +357,61 @@ Menu hidden_menu_cycle_mode = {
 .callback = nullptr
 };
 
+    Menu hidden_menu_drains = {
+    .tag = 0,
+    .line1 = "                    ",
+    .line2 = "  Default (drains)  ",
+    .parent = &hidden_menu_cycle_mode,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = set_cycle_mode
+    };
+    hidden_menu_cycle_mode.child = &hidden_menu_drains;
+
+    Menu hidden_menu_wastewater = {
+    .tag = 1,
+    .line1 = "                    ",
+    .line2 = " Wastewater (mild)  ",
+    .parent = &hidden_menu_cycle_mode,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = set_cycle_mode
+    };
+
+    Menu hidden_menu_anaerobic = {
+    .tag = 2,
+    .line1 = "                    ",
+    .line2 = " Anaerobic Digester ",
+    .parent = &hidden_menu_cycle_mode,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = set_cycle_mode
+    };
+
+    Menu hidden_menu_cycle_exit = {
+    .tag = 0,
+    .line1 = "                    ",
+    .line2 = "            EXIT?   ",
+    .parent = &hidden_menu_cycle_mode,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = exit_menu
+    };
+
+    hidden_menu_drains.up = nullptr;
+    hidden_menu_wastewater.up = &hidden_menu_drains;
+    hidden_menu_anaerobic.up = &hidden_menu_wastewater;
+    hidden_menu_cycle_exit.up = &hidden_menu_anaerobic;
+
+    hidden_menu_drains.down = &hidden_menu_wastewater;
+    hidden_menu_wastewater.down = &hidden_menu_anaerobic;
+    hidden_menu_anaerobic.down = &hidden_menu_cycle_exit;
+    hidden_menu_cycle_exit.down = nullptr;
+
 Menu hidden_menu_cycle_number = {
 .tag = 0,
 .line1 = "       SELECT       ",
