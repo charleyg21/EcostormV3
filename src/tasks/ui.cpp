@@ -724,6 +724,70 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto edit_cycle_count = [this, &display, &display_mutex](const Menu* menu) {
+        uint8_t counts[] = {1, 2, 3, 4, 6, 8, 12};
+        int count = 0;
+
+        {
+            const auto [status, count_] = commands::config::get_cycle_count();
+            if (not defines::status::is_ok(status)) {
+                display.line1_puts("       ERROR        ");
+                display.line2_puts("READING # OF CYCLES ");
+                osDelay(3'000);
+                return nullptr;
+            }
+            count = count_;
+        }
+
+        bool finished = false;
+        while (not finished) {
+            display_mutex.acquire(osWaitForever);
+            display.clear();
+            display.line1_puts("                    ");
+            display.line2_printf("         %d         ", counts[count]);
+            display_mutex.release();
+
+            const auto flags = _wait_flags(osFlagsWaitAny, osWaitForever);
+            auto iterable = _iterate_flags(flags);
+            if (iterable.begin() == iterable.end()) {
+                continue;
+            }
+
+            const auto flag = *iterable.begin();
+            switch (flag) {
+            case ThreadFlag::MOVE_UP:
+                count++;
+                break;
+            case ThreadFlag::MOVE_DOWN:
+                count--;
+                break;
+            case ThreadFlag::SELECT:
+                finished = true;
+                break;
+            case ThreadFlag::TIMEOUT:
+            case ThreadFlag::UNKNOWN:
+                break;
+            }
+
+            const int min_count = 0;
+            const int max_count = static_cast<int>(sizeof(counts)) - 1;
+            count = std::max(min_count, std::min(max_count, count));
+        }
+
+        {
+            const auto status = commands::config::set_cycle_count(count);
+            display.line1_puts("  EDIT # OF CYCLES  ");
+            if (defines::status::is_ok(status)) {
+                display.line2_puts("     SUCCESSFUL     ");
+            } else {
+                display.line2_puts("       FAILED       ");
+            }
+            osDelay(3'000);
+        }
+
+        return nullptr;
+    };
+
     const auto reset_warning = [](const Menu* menu) {
         using namespace warnings;
 
@@ -886,13 +950,13 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             display.line2_printf(" # CYCLES RUN: %d   ", cycles_run);
         }
 
-        /*if (menu->parent == &hidden_menu_cycle_mode && menu != &hidden_menu_cycle_exit) {
+        if (menu->parent == &hidden_menu_cycle_mode && menu != &hidden_menu_cycle_exit) {
             const auto [_, cycle_mode] = commands::config::get_cycle_mode();
 
             if (cycle_mode == menu->tag) {
                 display.line1_puts("       ACTIVE       ");
             }
-        }*/
+        }
 
         display_mutex.release();
 

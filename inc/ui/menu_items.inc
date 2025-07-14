@@ -420,7 +420,7 @@ Menu hidden_menu_cycle_number = {
 .child = nullptr,
 .up = nullptr,
 .down = nullptr,
-.callback = nullptr
+.callback = edit_cycle_count
 };
 
 Menu hidden_menu_exit = {
