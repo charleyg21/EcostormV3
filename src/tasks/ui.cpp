@@ -614,6 +614,35 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
+    const auto now_dispense_time = [&display, &display_mutex](const Menu* menu) {
+        const auto [status, hours_, minutes_] = commands::config::get_time();
+        if (!defines::status::is_ok(status)) {
+            display.line1_puts("      GET TIME      ");
+            display.line2_puts("       FAILED       ");
+            return nullptr;
+        }
+
+        int new_time = (int) hours_ * 60 + (int) minutes_ + 1;
+        if (new_time > 1439) new_time = 0;
+
+        const auto set_status = commands::config::set_dispense_time(0, new_time);
+        if (!defines::status::is_ok(set_status)) {
+            display.line1_puts(" SET DISPENSE TIME  ");
+            display.line2_puts("       FAILED       ");
+            return nullptr;
+        }
+
+        int new_hours = new_time / 60;
+        int new_minutes = new_time - (new_hours * 60);
+
+        display.line1_puts("   DISPENSING AT    ");
+        display.line2_printf("       %02d:%02d        ", new_hours, new_minutes);
+
+        osDelay(1'000);
+
+        return nullptr;
+    };
+
     const auto edit_system_time = [this, &display, &display_mutex](const Menu* menu) {
         int hours = 0;
         int minutes = 0;
@@ -874,7 +903,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             // Set cycle config to default
             commands::config::set_cycle_mode(0);
-            commands::config::set_cycle_count(1);
+            commands::config::set_cycle_count(0);
 
             // 90-day service cycle
             //commands::config::set_num_service_cycles(90);
@@ -955,6 +984,24 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
             if (cycle_mode == menu->tag) {
                 display.line1_puts("       ACTIVE       ");
+            }
+        }
+
+        if (menu == &settings_cycle_mode) {
+            using namespace commands::config;
+
+            const auto [_, cycle_mode] = get_cycle_mode();
+
+            switch (cycle_mode) {
+                case CycleMode::DEFAULT:
+                    display.line2_puts("  Default (drains)  ");
+                    break;
+                case CycleMode::WASTEWATER:
+                    display.line2_puts(" Wastewater (mild)  ");
+                    break;
+                case CycleMode::ANAEROBIC:
+                    display.line2_puts(" Anaerobic Digester ");
+                    break;
             }
         }
 

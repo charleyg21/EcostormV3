@@ -34,12 +34,23 @@ Menu main_menu_settings = {
     Menu settings_dispense_time = {
     .tag = 0,
     .line1 = "                    ",
-    .line2 = "    Dispense Time   ",
+    .line2 = "   Dispense Time    ",
     .parent = &main_menu_settings,
     .child = nullptr,
     .up = nullptr,
     .down = nullptr,
     .callback = edit_dispense_time,
+    };
+
+    Menu settings_dispense_time_now = {
+    .tag = 0,
+    .line1 = "                    ",
+    .line2 = " Dispense Time Now  ",
+    .parent = &main_menu_settings,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = now_dispense_time,
     };
 
     Menu settings_num_of_rinses = {
@@ -51,6 +62,17 @@ Menu main_menu_settings = {
     .up = nullptr,
     .down = nullptr,
     .callback = edit_num_rinses,
+    };
+
+    Menu settings_cycle_mode = {
+    .tag = 0,
+    .line1 = "     Cycle Mode     ",
+    .line2 = "                    ",
+    .parent = &main_menu_settings,
+    .child = nullptr,
+    .up = nullptr,
+    .down = nullptr,
+    .callback = nullptr,
     };
 
     Menu settings_version = {
@@ -78,14 +100,18 @@ Menu main_menu_settings = {
     settings_cycles_run.up = nullptr;
     settings_set_time.up = &settings_cycles_run;
     settings_dispense_time.up = &settings_set_time;
-    settings_num_of_rinses.up = &settings_dispense_time;
-    settings_version.up = &settings_num_of_rinses;
+    settings_dispense_time_now.up = &settings_dispense_time;
+    settings_num_of_rinses.up = &settings_dispense_time_now;
+    settings_cycle_mode.up = &settings_num_of_rinses;
+    settings_version.up = &settings_cycle_mode;
     settings_exit.up = &settings_version;
 
     settings_cycles_run.down = &settings_set_time;
     settings_set_time.down = &settings_dispense_time;
-    settings_dispense_time.down = &settings_num_of_rinses;
-    settings_num_of_rinses.down = &settings_version;
+    settings_dispense_time.down = &settings_dispense_time_now;
+    settings_dispense_time_now.down = &settings_num_of_rinses;
+    settings_num_of_rinses.down = &settings_cycle_mode;
+    settings_cycle_mode.down = &settings_version;
     settings_version.down = &settings_exit;
     settings_exit.down = nullptr;
 

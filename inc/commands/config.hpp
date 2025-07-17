@@ -56,6 +56,12 @@ namespace config {
 #undef DEFINE_ENUM
     };
 
+    enum CycleMode {
+        DEFAULT,
+        WASTEWATER,
+        ANAEROBIC
+    };
+
     Status set_time(uint8_t hours, uint8_t minutes);
     std::tuple<Status, uint8_t, uint8_t> get_time(void);
 

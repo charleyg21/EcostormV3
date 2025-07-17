@@ -532,8 +532,8 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
-        const auto [_, cycles_run] = commands::config::get_cycles_run();
-        commands::config::set_cycles_run(cycles_run + 1);
+        const auto [_, cycles_run] = config::get_cycles_run();
+        config::set_cycles_run(cycles_run + 1);
 
         bool homed = config::get_homed();
         if (!homed) {
@@ -549,6 +549,26 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }*/
 
         const auto pull_status = [&display]() {
+            auto [_, cycle_mode] = config::get_cycle_mode();
+            uint32_t doses[3] = { 35, 20, 10 };
+
+            {
+                using namespace config;
+
+                switch (cycle_mode) {
+                    case CycleMode::WASTEWATER:
+                        doses[0] = 110;
+                        doses[1] = 13;
+                        doses[2] = 3;
+                        break;
+                    case CycleMode::ANAEROBIC:
+                        doses[0] = 110;
+                        doses[1] = 50;
+                        doses[2] = 10;
+                        break;
+                }
+            }
+
             display.line1_puts("       DOSING       ");
             display.line2_puts("       WATER        ");
 
@@ -557,7 +577,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
 
-            const uint32_t dosing_water_ml = 35;
+            const uint32_t dosing_water_ml = doses[0];
             status = syringe::pull(dosing_water_ml);
             if (not defines::status::is_ok(status)) {
                 return defines::status::map_from(status);
@@ -571,7 +591,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
 
-            const uint32_t dosing_spores_ml = 20;
+            const uint32_t dosing_spores_ml = doses[1];
             status = syringe::pull(dosing_spores_ml);
             if (not defines::status::is_ok(status)) {
                 return defines::status::map_from(status);
@@ -585,7 +605,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
 
-            const uint32_t dosing_supercharger_ml = 10;
+            const uint32_t dosing_supercharger_ml = doses[2];
             status = syringe::pull(dosing_supercharger_ml);
             if (not defines::status::is_ok(status)) {
                 return status;
