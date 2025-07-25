@@ -308,7 +308,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     display.line2_puts("----FAKE HOMING-----");
     osDelay(2'000);
 #else
-    //commands::cycler::rehome();
+    commands::cycler::rehome();
 #endif
 
     //TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);

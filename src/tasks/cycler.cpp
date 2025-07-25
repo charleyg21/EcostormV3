@@ -540,11 +540,6 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
 
-        display.line1_puts("      TESTING       ");
-        display.line2_puts("                    ");
-        osDelay(500);
-        return Status::OK;
-
         const auto [_, cycles_run] = config::get_cycles_run();
         config::set_cycles_run(cycles_run + 1);
 
@@ -555,12 +550,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
         }
-
-        /*auto status = rehome_system();
-        if (not defines::status::is_ok(status)) {
-            return defines::status::map_from(status);
-        }*/
-
+        
         const auto pull_status = [&display]() {
             enum Dose {
                 WATER,
