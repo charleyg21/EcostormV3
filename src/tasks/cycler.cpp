@@ -462,6 +462,34 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return status;
             }
 
+            display.line1_puts("       DOSING       ");
+            display.line2_puts("       SPORES       ");
+
+            status = valve::move_to(valve::Position::SPORES);
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+
+            const uint32_t dosing_spores_ml = 20;
+            status = syringe::pull(dosing_spores_ml);
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+
+            display.line1_puts("       DOSING       ");
+            display.line2_puts("    SUPERCHARGER    ");
+
+            status = valve::move_to(valve::Position::SUPERCHARGER);
+            if (not defines::status::is_ok(status)) {
+                return defines::status::map_from(status);
+            }
+
+            const uint32_t dosing_supercharger_ml = 10;
+            status = syringe::pull(dosing_supercharger_ml);
+            if (not defines::status::is_ok(status)) {
+                return status;
+            }
+
             return Status::OK;
         }();
 
@@ -499,38 +527,23 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
         if (defines::status::is_ok(dispense_status)) {
             display.line1_puts("      DISPENSE      ");
-            display.line2_puts("      COMPLETED     ");
+            display.line2_puts("     COMPLETED      ");
         } else {
             display.line1_puts("      DISPENSE      ");
             display.line2_puts("       FAILED       ");
         }
         osDelay(3'000);
 
-        // Prime runs a single rinse
-        {
-            const auto [get_status, num_rinses] = commands::config::get_num_rinses();
-            if (not defines::status::is_ok(get_status)) {
-                return defines::status::map_from(get_status);
-            }
-
-            display.line1_puts("   FLUSHING SYSTEM   ");
-            display.line2_puts("                     ");
-
-            // Enable flush solenoid
-            drivers::gpio::pins::SOL_VALVE.set();
-
-            // Delay 90 sec
-            osDelay(90'000);
-
-            // Disable flush solenoid
-            drivers::gpio::pins::SOL_VALVE.reset();
-        }
-
         return Status::OK;
     };
 
     const auto cycle = [&display, &rinse, &rehome_system](void) {
         using namespace commands;
+
+        display.line1_puts("      TESTING       ");
+        display.line2_puts("                    ");
+        osDelay(500);
+        return Status::OK;
 
         const auto [_, cycles_run] = config::get_cycles_run();
         config::set_cycles_run(cycles_run + 1);
@@ -549,6 +562,12 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }*/
 
         const auto pull_status = [&display]() {
+            enum Dose {
+                WATER,
+                SPORES,
+                BUFFER
+            };
+
             auto [_, cycle_mode] = config::get_cycle_mode();
             uint32_t doses[3] = { 35, 20, 10 };
 
@@ -557,14 +576,14 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
 
                 switch (cycle_mode) {
                     case CycleMode::WASTEWATER:
-                        doses[0] = 110;
-                        doses[1] = 13;
-                        doses[2] = 3;
+                        doses[Dose::WATER] = 20;
+                        doses[Dose::SPORES] = 10;
+                        doses[Dose::BUFFER] = 4;
                         break;
                     case CycleMode::ANAEROBIC:
-                        doses[0] = 110;
-                        doses[1] = 50;
-                        doses[2] = 10;
+                        doses[Dose::WATER] = 100;
+                        doses[Dose::SPORES] = 50;
+                        doses[Dose::BUFFER] = 20;
                         break;
                 }
             }
@@ -577,7 +596,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
 
-            const uint32_t dosing_water_ml = doses[0];
+            const uint32_t dosing_water_ml = doses[Dose::WATER];
             status = syringe::pull(dosing_water_ml);
             if (not defines::status::is_ok(status)) {
                 return defines::status::map_from(status);
@@ -591,7 +610,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
 
-            const uint32_t dosing_spores_ml = doses[1];
+            const uint32_t dosing_spores_ml = doses[Dose::SPORES];
             status = syringe::pull(dosing_spores_ml);
             if (not defines::status::is_ok(status)) {
                 return defines::status::map_from(status);
@@ -605,7 +624,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 return defines::status::map_from(status);
             }
 
-            const uint32_t dosing_supercharger_ml = doses[2];
+            const uint32_t dosing_supercharger_ml = doses[Dose::BUFFER];
             status = syringe::pull(dosing_supercharger_ml);
             if (not defines::status::is_ok(status)) {
                 return status;
@@ -776,26 +795,72 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             display.line1_puts("   FLUSHING SYSTEM   ");
             display.line2_puts("                     ");
 
-            // Enable flush solenoid
-            drivers::gpio::pins::SOL_VALVE.set();
+            if (num_rinses > 0) {
+                // Enable flush solenoid
+                drivers::gpio::pins::SOL_VALVE.set();
 
-            // Delay 90 sec for every rinse specified
-            for (int index = 0; index < num_rinses; index++) {
-                display.line2_printf(
-                    "         %1d/%1d         ", index + 1, num_rinses);
-                osDelay(90'000);
+                // Delay 90 sec for every rinse specified
+                for (int index = 0; index < num_rinses; index++) {
+                    display.line2_printf(
+                        "         %1d/%1d         ", index + 1, num_rinses);
+                    osDelay(90'000);
+                }
+
+                // Disable flush solenoid
+                drivers::gpio::pins::SOL_VALVE.reset();
             }
+            else {
+                display.line2_puts("    (No solenoid)    ");
+                
+                const auto flush_status = []() {
+                    for (int i = 0; i < 2; i++) {
+                        auto status = valve::move_to(valve::Position::WATER_IN);
+                        if (not defines::status::is_ok(status)) {
+                            return defines::status::map_from(status);
+                        }
 
-            // Disable flush solenoid
-            drivers::gpio::pins::SOL_VALVE.reset();
+                        const uint32_t dosing_water_ml = 200;
+                        status = syringe::pull(dosing_water_ml);
+                        if (not defines::status::is_ok(status)) {
+                            return defines::status::map_from(status);
+                        }
+
+                        status = valve::move_to(valve::Position::WATER_OUT);
+                        if (not defines::status::is_ok(status)) {
+                            return defines::status::map_from(status);
+                        }
+
+                        status = syringe::rehome();
+                        if (not defines::status::is_ok(status)) {
+                            set_warning(WarningLevel::Critical, Warning::Syringe_Homing);
+                            return defines::status::map_from(status);
+                        }
+                    }
+
+                    auto status = valve::move_to(valve::Position::HOME);
+                    if (not defines::status::is_ok(status)) {
+                        return defines::status::map_from(status);
+                    }
+
+                    return Status::OK;
+                }();
+
+                if (defines::status::is_ok(flush_status)) {
+                    display.line1_puts("        FLUSH       ");
+                    display.line2_puts("      COMPLETED     ");
+                } else {
+                    display.line1_puts("        FLUSH       ");
+                    display.line2_puts("       FAILED       ");
+                }
+                osDelay(3'000);
+            }
         }
 
         // Update cycle count
         {
             auto [cycle_status, num_cycles] = commands::config::get_num_cycles();
             if (defines::status::is_ok(cycle_status)) {
-                num_cycles++;
-                commands::config::set_num_cycles(num_cycles);
+                commands::config::set_num_cycles(++num_cycles);
             }
         }
 

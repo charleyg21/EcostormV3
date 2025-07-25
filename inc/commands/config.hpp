@@ -46,7 +46,7 @@
     FUNC(GET_ACTIVE_WARNING)                                                           \
     FUNC(GET_WARNING_LEVEL)                                                            \
     FUNC(RESET_WARNINGS)                                                               \
-    FUNC(RESET_WARNING)                                                              
+    FUNC(RESET_WARNING)
 
 namespace commands {
 namespace config {

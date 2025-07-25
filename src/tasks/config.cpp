@@ -124,6 +124,7 @@ namespace commands::config {
 bool homed = false;
 bool cycling = false;
 TimerHandle_t timers[24] = {};
+int test = -1;
 
 Status set_time(uint8_t hours, uint8_t minutes)
 {
@@ -514,53 +515,66 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
 
     #ifdef PROD
         hrtc->AlarmAEventCallback = [](RTC_HandleTypeDef* hrtc) {
-            #define ONE_HOUR 3600000
-            auto [_, cycle_count] = commands::config::get_cycle_count();
+            #define ONE_HOUR 1000 //3600000
+
+            using RealTimeClock = drivers::RealTimeClock;
+            RealTimeClock rtc(hrtc);
+            constexpr auto num_registers = RealTimeClock::NUM_RTC_BACKUP_REGISTERS;
+
+            // Load the configuration.
+            union config_union config = { .as_struct = {} };
+            for (auto index = decltype(num_registers) { 0 }; index < num_registers; index++) {
+                config.as_words[index] = rtc.read_backup(index);
+            }
+
+            int cycle_count = config.as_struct.mode_settings >> 2;
+            commands::config::test = cycle_count;
 
             for (int i = 0; i < 24; i++) {
                 if (commands::config::timers[i] != nullptr) {
                     xTimerStop(commands::config::timers[i], 0);
+                    xTimerDelete(commands::config::timers[i], 0);
                     commands::config::timers[i] = nullptr;
                 }
             }
 
             switch (cycle_count) {
                 case 1:
-                    commands::config::timers[12] = xTimerCreate("preset", ONE_HOUR * 12, 
+                    commands::config::timers[12] = xTimerCreateStatic("preset", ONE_HOUR * 12, 
                         pdFALSE, (void*) 0, commands::config::_preset_callback);
                     xTimerStart(commands::config::timers[12], 0);
                     break;
                 case 2:
                     for (int i = 8; i < 24; i += 8) {
-                        commands::config::timers[i] = xTimerCreate("preset", ONE_HOUR * i, 
+                        commands::config::timers[i] = xTimerCreateStatic("preset", ONE_HOUR * i, 
                             pdFALSE, (void*) 0, commands::config::_preset_callback);
                         xTimerStart(commands::config::timers[i], 0);
                     }
                     break;
                 case 3:
                     for (int i = 6; i < 24; i += 6) {
-                        commands::config::timers[i] = xTimerCreate("preset", ONE_HOUR * i, 
+                        commands::config::timers[i] = xTimerCreateStatic("preset", ONE_HOUR * i, 
                             pdFALSE, (void*) 0, commands::config::_preset_callback);
                         xTimerStart(commands::config::timers[i], 0);
                     }
                     break;
                 case 4:
                     for (int i = 4; i < 24; i += 4) {
-                        commands::config::timers[i] = xTimerCreate("preset", ONE_HOUR * i, 
+                        commands::config::timers[i] = xTimerCreateStatic("preset", ONE_HOUR * i, 
                             pdFALSE, (void*) 0, commands::config::_preset_callback);
                         xTimerStart(commands::config::timers[i], 0);
                     }
                     break;
                 case 5:
                     for (int i = 3; i < 24; i += 3) {
-                        commands::config::timers[i] = xTimerCreate("preset", ONE_HOUR * i, 
+                        commands::config::timers[i] = xTimerCreateStatic("preset", ONE_HOUR * i, 
                             pdFALSE, (void*) 0, commands::config::_preset_callback);
                         xTimerStart(commands::config::timers[i], 0);
                     }
                     break;
                 case 6:
                     for (int i = 2; i < 24; i += 2) {
-                        commands::config::timers[i] = xTimerCreate("preset", ONE_HOUR * i, 
+                        commands::config::timers[i] = xTimerCreateStatic("preset", ONE_HOUR * i, 
                             pdFALSE, (void*) 0, commands::config::_preset_callback);
                         xTimerStart(commands::config::timers[i], 0);
                     }

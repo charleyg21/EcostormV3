@@ -42,17 +42,6 @@ Menu main_menu_settings = {
     .callback = edit_dispense_time,
     };
 
-    Menu settings_dispense_time_now = {
-    .tag = 0,
-    .line1 = "                    ",
-    .line2 = " Dispense Time Now  ",
-    .parent = &main_menu_settings,
-    .child = nullptr,
-    .up = nullptr,
-    .down = nullptr,
-    .callback = now_dispense_time,
-    };
-
     Menu settings_num_of_rinses = {
     .tag = 0,
     .line1 = "                    ",
@@ -100,16 +89,14 @@ Menu main_menu_settings = {
     settings_cycles_run.up = nullptr;
     settings_set_time.up = &settings_cycles_run;
     settings_dispense_time.up = &settings_set_time;
-    settings_dispense_time_now.up = &settings_dispense_time;
-    settings_num_of_rinses.up = &settings_dispense_time_now;
+    settings_num_of_rinses.up = &settings_dispense_time;
     settings_cycle_mode.up = &settings_num_of_rinses;
     settings_version.up = &settings_cycle_mode;
     settings_exit.up = &settings_version;
 
     settings_cycles_run.down = &settings_set_time;
     settings_set_time.down = &settings_dispense_time;
-    settings_dispense_time.down = &settings_dispense_time_now;
-    settings_dispense_time_now.down = &settings_num_of_rinses;
+    settings_dispense_time.down = &settings_num_of_rinses;
     settings_num_of_rinses.down = &settings_cycle_mode;
     settings_cycle_mode.down = &settings_version;
     settings_version.down = &settings_exit;
@@ -200,17 +187,6 @@ Menu main_menu_manual_mode = {
     .callback = rehome,
     };
 
-    Menu manual_mode_run_single_cycle = {
-    .tag = 0,
-    .line1 = "                 ",
-    .line2 = " Run single cycle",
-    .parent = &main_menu_manual_mode,
-    .child = nullptr,
-    .up = nullptr,
-    .down = nullptr,
-    .callback = cycle,
-    };
-
     Menu manual_mode_run_non_stop = {
     .tag = 0,
     .line1 = "                 ",
@@ -238,8 +214,7 @@ Menu main_menu_manual_mode = {
     manual_mode_rehome.up = &manual_mode_flush;
 
     #ifdef QC
-        manual_mode_run_single_cycle.up = &manual_mode_rehome;
-        manual_mode_run_non_stop.up = &manual_mode_run_single_cycle;
+        manual_mode_run_non_stop.up = &manual_mode_rehome;
         manual_mode_exit.up = &manual_mode_run_non_stop;
     #else
         manual_mode_exit.up = &manual_mode_rehome;
@@ -249,13 +224,12 @@ Menu main_menu_manual_mode = {
     manual_mode_flush.down = &manual_mode_rehome;
     
     #ifdef QC
-        manual_mode_rehome.down = &manual_mode_run_single_cycle;
-        manual_mode_run_single_cycle.down = &manual_mode_run_non_stop;
+        manual_mode_rehome.down = &manual_mode_run_non_stop;
         manual_mode_run_non_stop.down = &manual_mode_exit;
     #else
         manual_mode_rehome.down = &manual_mode_exit;
     #endif
-    
+
     manual_mode_exit.down = nullptr;
 
 Menu main_menu_errors = {
@@ -449,6 +423,17 @@ Menu hidden_menu_cycle_number = {
 .callback = edit_cycle_count
 };
 
+Menu hidden_menu_cycle_now = {
+.tag = 0,
+.line1 = "                    ",
+.line2 = "  Start Cycle Now   ",
+.parent = &main_menu_settings,
+.child = nullptr,
+.up = nullptr,
+.down = nullptr,
+.callback = cycle_now,
+};
+
 Menu hidden_menu_exit = {
 .tag = 0,
 .line1 = "                    ",
@@ -462,10 +447,12 @@ Menu hidden_menu_exit = {
 
 hidden_menu_cycle_mode.up = nullptr;
 hidden_menu_cycle_number.up = &hidden_menu_cycle_mode;
-hidden_menu_exit.up = &hidden_menu_cycle_number;
+hidden_menu_cycle_now.up = &hidden_menu_cycle_number;
+hidden_menu_exit.up = &hidden_menu_cycle_now;
 
 hidden_menu_cycle_mode.down = &hidden_menu_cycle_number;
-hidden_menu_cycle_number.down = &hidden_menu_exit;
+hidden_menu_cycle_number.down = &hidden_menu_cycle_now;
+hidden_menu_cycle_now.down = &hidden_menu_exit;
 hidden_menu_exit.down = nullptr;
 
 const Menu* main_menu = &main_menu_settings;

@@ -45,6 +45,7 @@ namespace {
     FUNC(HIGH_WARNING)                                                                 \
     FUNC(BATTERY_WARNING)                                                              \
     FUNC(SELECT)                                                                       \
+    FUNC(DEBUG)                                                                        \
     FUNC(TIMEOUT)                                                                                                                              
 
 enum class ThreadFlag : uint32_t {
@@ -307,7 +308,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     display.line2_puts("----FAKE HOMING-----");
     osDelay(2'000);
 #else
-    commands::cycler::rehome();
+    //commands::cycler::rehome();
 #endif
 
     //TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
@@ -585,9 +586,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         }
 
         {
+            const int DISPENSE_OFFSET = 45;
+            const int DAY_MINUTES = 1440;
+
             minutes = (hours * 60) + minutes;
-            if (minutes > 1439)
-                minutes = 0;
+            if (minutes > DAY_MINUTES - 1) minutes = 0;
             const auto status = commands::config::set_dispense_time(menu->tag, minutes);
             display.line1_puts(" EDIT DISPENSE TIME ");
             if (defines::status::is_ok(status)) {
@@ -600,10 +603,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             // For Ecostorm there is only one alarm / dispense time
             {
                 {
-                    const auto [status, dispense_time]
-                        = commands::config::get_dispense_time(0);
-                    uint8_t hours = dispense_time / 60;
-                    uint8_t minutes = dispense_time - (hours * 60);
+                    int cycle_time = minutes - DISPENSE_OFFSET;
+                    if (cycle_time < 0) cycle_time += DAY_MINUTES;
+                    uint8_t hours = cycle_time / 60;
+                    uint8_t minutes = cycle_time - (hours * 60);
                     commands::config::set_timer(hours, minutes);
                 }
             }
@@ -614,7 +617,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         return nullptr;
     };
 
-    const auto now_dispense_time = [&display, &display_mutex](const Menu* menu) {
+    const auto cycle_now = [&display, &display_mutex](const Menu* menu) {
         const auto [status, hours_, minutes_] = commands::config::get_time();
         if (!defines::status::is_ok(status)) {
             display.line1_puts("      GET TIME      ");
@@ -622,23 +625,29 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
             return nullptr;
         }
 
-        int new_time = (int) hours_ * 60 + (int) minutes_ + 1;
-        if (new_time > 1439) new_time = 0;
+        const int DISPENSE_OFFSET = 45;
+        const int DAY_MINUTES = 1440;
 
-        const auto set_status = commands::config::set_dispense_time(0, new_time);
+        int new_cycle_time = (int) hours_ * 60 + (int) minutes_ + 1;
+        if (new_cycle_time > DAY_MINUTES - 1) new_cycle_time -= DAY_MINUTES;
+        int new_dispense_time = new_cycle_time + DISPENSE_OFFSET;
+        if (new_dispense_time > DAY_MINUTES - 1) new_dispense_time -= DAY_MINUTES;
+
+        const auto set_status = commands::config::set_dispense_time(0, new_dispense_time);
         if (!defines::status::is_ok(set_status)) {
             display.line1_puts(" SET DISPENSE TIME  ");
             display.line2_puts("       FAILED       ");
             return nullptr;
         }
 
-        int new_hours = new_time / 60;
-        int new_minutes = new_time - (new_hours * 60);
+        int new_hours = new_cycle_time / 60;
+        int new_minutes = new_cycle_time - (new_hours * 60);
+        commands::config::set_timer(new_hours, new_minutes);
 
-        display.line1_puts("   DISPENSING AT    ");
+        display.line1_puts(" STARTING CYCLE AT  ");
         display.line2_printf("       %02d:%02d        ", new_hours, new_minutes);
 
-        osDelay(1'000);
+        osDelay(1'500);
 
         return nullptr;
     };
