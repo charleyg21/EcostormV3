@@ -789,11 +789,11 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
                 // Enable flush solenoid
                 drivers::gpio::pins::SOL_VALVE.set();
 
-                // Delay 90 sec for every rinse specified
+                // Delay 108 sec for every rinse specified
                 for (int index = 0; index < num_rinses; index++) {
                     display.line2_printf(
                         "         %1d/%1d         ", index + 1, num_rinses);
-                    osDelay(90'000);
+                    osDelay(108'000);
                 }
 
                 // Disable flush solenoid

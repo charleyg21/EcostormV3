@@ -64,7 +64,7 @@ void Error_Handler(void);
 #ifdef DEBUG
 #define VERSION_STRING "      v.DEBUG       "
 #else
-#define VERSION_STRING "  v.TEST 1 7/25/25  "
+#define VERSION_STRING "  v.TEST 1 7/31/25  "
 #endif
 
 // Uncomment for production
