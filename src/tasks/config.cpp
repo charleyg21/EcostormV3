@@ -519,7 +519,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
 
     #ifdef PROD
         hrtc->AlarmAEventCallback = [](RTC_HandleTypeDef* hrtc) {
-            #define ONE_HOUR 3600000
+            #define ONE_HOUR 1000//3600000
 
             using RealTimeClock = drivers::RealTimeClock;
             RealTimeClock rtc(hrtc);
@@ -645,7 +645,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
     const auto handle_set_num_cycles
         = [&config, &write_config](Signature<SET_NUM_CYCLES>::Parameters params) {
               const auto [num_cycles] = params;
-              config.as_struct.num_rinses = num_cycles;
+              config.as_struct.num_cycles = num_cycles;
               write_config(config.as_words);
               return Signature<SET_NUM_CYCLES>::ReturnValue {};
           };
@@ -657,7 +657,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
           };
 
     const auto handle_set_configured
-        = [&config, &write_config](Signature<SET_NUM_RINSES>::Parameters params) {
+        = [&config, &write_config](Signature<SET_CONFIGURED>::Parameters params) {
               const auto [configured] = params;
               config.as_struct.configured = configured;
               write_config(config.as_words);
@@ -665,9 +665,9 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
           };
 
     const auto handle_get_configured
-        = [&config](Signature<GET_NUM_RINSES>::Parameters params) {
+        = [&config](Signature<GET_CONFIGURED>::Parameters params) {
               const auto configured = config.as_struct.configured;
-              return Signature<GET_NUM_RINSES>::ReturnValue { configured };
+              return Signature<GET_CONFIGURED>::ReturnValue { configured };
           };
     
     const auto handle_update_vbat
