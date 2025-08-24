@@ -519,7 +519,7 @@ void Thread::target(RTC_HandleTypeDef* hrtc)
 
     #ifdef PROD
         hrtc->AlarmAEventCallback = [](RTC_HandleTypeDef* hrtc) {
-            #define ONE_HOUR 1000//3600000
+            #define ONE_HOUR 3600000
 
             using RealTimeClock = drivers::RealTimeClock;
             RealTimeClock rtc(hrtc);

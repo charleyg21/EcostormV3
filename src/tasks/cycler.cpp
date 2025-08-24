@@ -543,10 +543,10 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         const auto [_, cycles_run] = config::get_cycles_run();
         config::set_cycles_run(cycles_run + 1);
 
-        display.line1_puts("      TESTING       ");
+        /*display.line1_puts("      TESTING       ");
         display.line2_puts("                    ");
         osDelay(750);
-        return Status::OK;
+        return Status::OK;*/
 
         bool homed = config::get_homed();
         if (!homed) {

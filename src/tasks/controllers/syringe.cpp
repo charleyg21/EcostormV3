@@ -393,6 +393,7 @@ void Thread::target(
                 step_stepper();
                 if (failed) {
                     xTimerStop(_rehome_fail_timer, 0);
+                    xTimerDelete(_rehome_fail_timer, 0);
                     disable();
                     return Status::ERROR;
                 }
@@ -407,6 +408,7 @@ void Thread::target(
             step_stepper();
             if (failed) {
                 xTimerStop(_rehome_fail_timer, 0);
+                xTimerDelete(_rehome_fail_timer, 0);
                 disable();
                 return Status::ERROR;
             }
@@ -416,6 +418,7 @@ void Thread::target(
         disable();
 
         xTimerStop(_rehome_fail_timer, 0);
+        xTimerDelete(_rehome_fail_timer, 0);
         return Status::OK;
     };
 

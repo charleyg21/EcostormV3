@@ -409,6 +409,7 @@ void Thread::target(DAC_HandleTypeDef* hdac, TIM_HandleTypeDef* htim)
         };
 
         xTimerStop(_fail_timer, 0);
+        xTimerDelete(_fail_timer, 0);
 
         if (failed) return Status::ERROR;
 

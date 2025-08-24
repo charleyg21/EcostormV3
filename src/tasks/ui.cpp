@@ -308,7 +308,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
     display.line2_puts("----FAKE HOMING-----");
     osDelay(2'000);
 #else
-    //commands::cycler::rehome();
+    commands::cycler::rehome();
 #endif
 
     //TimerHandle_t _test_timer = xTimerCreate("test_timer", 3000, pdFALSE, (void*) 0, warnings::_test_callback);
@@ -903,6 +903,7 @@ void Thread::target(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex_handle,
         const auto [_, configured] = commands::config::get_configured();
         if (not configured) {
             // Set defaults
+            commands::config::set_cycles_run(0);
             commands::config::set_num_cycles(0);
             commands::config::set_num_rinses(
                 3); // TODO: change 1min rinse time to 1.5min
